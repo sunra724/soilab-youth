@@ -8,7 +8,7 @@ const data = JSON.parse(readFileSync(path.join(root, 'src/data/series-archive.js
 test('published archive has complete, distinct articles and accessible media', () => {
   assert.equal(data.series.length, 3);
   const entries = data.series.flatMap(series => series.entries);
-  assert.equal(entries.length, 24);
+  assert.equal(entries.length, 25);
   assert.equal(new Set(entries.map(entry => entry.id)).size, entries.length);
   assert.equal(new Set(entries.map(entry => entry.path)).size, entries.length);
   for (const series of data.series) {
@@ -18,7 +18,7 @@ test('published archive has complete, distinct articles and accessible media', (
       assert.ok(entry.title && entry.description && entry.body.length > 200);
       assert.doesNotMatch(entry.body, /https?:\/\/[^\s]*(?:\.\.\.|…)/);
       assert.ok(entry.cards.length > 0);
-      for (const asset of [...entry.cards.map(card => card.src), entry.download, ...entry.videos.map(video => video.src)]) {
+      for (const asset of [...entry.cards.map(card => card.src), ...(entry.download ? [entry.download] : []), ...entry.videos.map(video => video.src)]) {
         assert.ok(asset.startsWith('/series-media/'));
         assert.ok(existsSync(path.join(root, 'public', asset)), `${entry.id}: missing ${asset}`);
       }
@@ -33,7 +33,12 @@ test('published archive has complete, distinct articles and accessible media', (
 test('draft mockups and private working files are excluded from published media', () => {
   const entries = data.series.flatMap(series => series.entries);
   for (const entry of entries) {
-    assert.ok(entry.download.endsWith('/originals.zip'));
+    if (entry.id === 'Y25') {
+      assert.equal(entry.download, '');
+      assert.equal(entry.cards.length, 6);
+    } else {
+      assert.ok(entry.download.endsWith('/originals.zip'));
+    }
     assert.ok(entry.cards.every(card => card.src.endsWith('.webp')));
   }
   if (data.site === 'LAB') {

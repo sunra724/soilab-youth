@@ -1,11 +1,19 @@
-'use client';
-
-import { useState } from 'react';
 import Link from 'next/link';
 import type { Newsletter } from '@/types/notion';
+import { newsletterPath } from '@/lib/newsletter-path';
 import { formatDate } from '@/lib/utils';
 
-const PAGE_SIZE = 20;
+export const PAGE_SIZE = 20;
+
+export function isNewsClipping(item: Newsletter) {
+  return item.title.includes('뉴스클리핑')
+    || item.summary.includes('주요 카테고리:')
+    || item.summary.includes('주요 뉴스');
+}
+
+export function archivePath(page: number) {
+  return page === 1 ? '/newsletter' : `/newsletter/archive/${page}`;
+}
 
 function monthLabel(value: string) {
   const date = new Date(`${value}T00:00:00+09:00`);
@@ -27,13 +35,11 @@ function groupByMonth(items: Newsletter[]) {
   return [...groups.entries()];
 }
 
-export default function NewsletterArchive({ items }: { items: Newsletter[] }) {
-  const [page, setPage] = useState(1);
+export default function NewsletterArchive({ items, page = 1 }: { items: Newsletter[]; page?: number }) {
   const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
   const visibleItems = items.slice(
-    (safePage - 1) * PAGE_SIZE,
-    safePage * PAGE_SIZE,
+    (page - 1) * PAGE_SIZE,
+    page * PAGE_SIZE,
   );
 
   if (items.length === 0) {
@@ -44,14 +50,6 @@ export default function NewsletterArchive({ items }: { items: Newsletter[] }) {
       </div>
     );
   }
-
-  const changePage = (nextPage: number) => {
-    setPage(nextPage);
-    document.getElementById('clippings')?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    });
-  };
 
   return (
     <>
@@ -71,7 +69,7 @@ export default function NewsletterArchive({ items }: { items: Newsletter[] }) {
                   </div>
                   <div className="min-w-0 flex-1">
                     <Link
-                      href={`/newsletter/${item.publishedAt}`}
+                      href={newsletterPath(item)}
                       className="text-sm font-semibold text-gray-900 hover:text-[#248DAC] hover:underline"
                     >
                       {item.title}
@@ -81,7 +79,7 @@ export default function NewsletterArchive({ items }: { items: Newsletter[] }) {
                     </div>
                   </div>
                   <Link
-                    href={`/newsletter/${item.publishedAt}`}
+                    href={newsletterPath(item)}
                     className="flex-shrink-0 rounded-lg border border-[#248DAC] px-3 py-2 text-xs font-semibold text-[#248DAC] transition-colors"
                   >
                     보기
@@ -95,25 +93,19 @@ export default function NewsletterArchive({ items }: { items: Newsletter[] }) {
 
       {totalPages > 1 && (
         <nav className="mt-7 flex items-center justify-center gap-2" aria-label="뉴스클리핑 페이지">
-          <button
-            type="button"
-            disabled={safePage === 1}
-            onClick={() => changePage(safePage - 1)}
-            className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            이전
-          </button>
+          {page > 1 && (
+            <Link href={`${archivePath(page - 1)}#clippings`} rel="prev" className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700">
+              이전
+            </Link>
+          )}
           <span className="px-3 py-2 text-xs text-gray-500" aria-live="polite">
-            {safePage} / {totalPages}
+            {page} / {totalPages}
           </span>
-          <button
-            type="button"
-            disabled={safePage === totalPages}
-            onClick={() => changePage(safePage + 1)}
-            className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            다음
-          </button>
+          {page < totalPages && (
+            <Link href={`${archivePath(page + 1)}#clippings`} rel="next" className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700">
+              다음
+            </Link>
+          )}
         </nav>
       )}
     </>

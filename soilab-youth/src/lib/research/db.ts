@@ -28,16 +28,20 @@ export async function getBriefings(date?: string): Promise<{ items: Briefing[]; 
   }
 }
 
-export async function getBriefingSitemapEntries(): Promise<Pick<Briefing, 'briefing_date'>[]> {
+type BriefingSummary = Pick<Briefing, 'briefing_date' | 'title' | 'summary'>;
+
+export async function getPublicBriefingIndex(): Promise<BriefingSummary[]> {
   if (!researchDbConfigured()) return [];
 
-  const entries: Pick<Briefing, 'briefing_date'>[] = [];
+  const entries: BriefingSummary[] = [];
   const pageSize = 100;
-  for (let offset = 0; ; offset += pageSize) {
-    const page = await researchDb<Pick<Briefing, 'briefing_date'>[]>(
-      `select=briefing_date&visibility=eq.public&order=briefing_date.asc&limit=${pageSize}&offset=${offset}`,
+  let cursor = '';
+  for (;;) {
+    const page = await researchDb<BriefingSummary[]>(
+      `select=briefing_date,title,summary&visibility=eq.public&order=briefing_date.desc&limit=${pageSize}${cursor}`,
     );
     entries.push(...page);
     if (page.length < pageSize) return entries;
+    cursor = `&briefing_date=lt.${encodeURIComponent(page[page.length - 1].briefing_date)}`;
   }
 }

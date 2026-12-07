@@ -8,10 +8,11 @@ import {
 } from '@/config/supportResources';
 import { NEWSLETTER_PUBLIC_RELEASE } from '@/config/newsletterRelease';
 import { pageMetadata } from '@/lib/metadata';
+import { newsletterPath } from '@/lib/newsletter-path';
 import { getNewsletterList } from '@/lib/notion';
 import { resolveTelegramChannelUrl } from '@/lib/telegram';
 import { formatDate } from '@/lib/utils';
-import NewsletterArchive from './NewsletterArchive';
+import NewsletterArchive, { isNewsClipping } from './NewsletterArchive';
 import NewsletterSubscribeForm from './NewsletterSubscribeForm';
 import YouthOpportunitySection from './YouthOpportunitySection';
 
@@ -27,12 +28,6 @@ export const metadata: Metadata = pageMetadata({
 export const revalidate = 600;
 
 type NewsletterItem = Awaited<ReturnType<typeof getNewsletterList>>[number];
-
-function isNewsClipping(item: NewsletterItem) {
-  return item.title.includes('뉴스클리핑')
-    || item.summary.includes('주요 카테고리:')
-    || item.summary.includes('주요 뉴스');
-}
 
 function monthLabel(value: string) {
   const date = new Date(`${value}T00:00:00+09:00`);
@@ -52,12 +47,6 @@ function groupByMonth(items: NewsletterItem[]) {
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
   return [...groups.entries()];
-}
-
-function newsletterItemHref(item: NewsletterItem, itemKind: 'clipping' | 'letter') {
-  return itemKind === 'clipping'
-    ? `/newsletter/${item.publishedAt}`
-    : `/newsletter/${item.id}`;
 }
 
 function NewsletterList({
@@ -104,7 +93,7 @@ function NewsletterList({
 
                 <div className="min-w-0 flex-1">
                   <Link
-                    href={newsletterItemHref(item, itemKind)}
+                    href={newsletterPath(item)}
                     className="text-sm font-semibold text-gray-900 hover:text-[#248DAC] hover:underline"
                   >
                     {item.title}
@@ -118,7 +107,7 @@ function NewsletterList({
                 </div>
 
                 <Link
-                  href={newsletterItemHref(item, itemKind)}
+                  href={newsletterPath(item)}
                   className="flex-shrink-0 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
                   style={{ borderColor: badgeColor, color: badgeColor }}
                 >

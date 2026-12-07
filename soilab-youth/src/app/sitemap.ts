@@ -4,7 +4,8 @@ import { researchTopics } from '@/data/research';
 import { researchNotes } from '@/data/research-notes';
 import { getSourceCatalog } from '@/lib/research/catalog';
 import { getCardNewsList, getNewsletterList } from '@/lib/notion';
-import { getBriefingSitemapEntries } from '@/lib/research/db';
+import { newsletterPath } from '@/lib/newsletter-path';
+import { getPublicBriefingIndex } from '@/lib/research/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     getSourceCatalog(),
     getCardNewsList(),
     getNewsletterList(),
-    getBriefingSitemapEntries(),
+    getPublicBriefingIndex(),
   ]);
 
   const entries: MetadataRoute.Sitemap = [
@@ -42,17 +43,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'monthly' as const,
       priority: 0.6,
     })),
-    ...newsletters.filter(item => item.title).map(item => {
-      // Match the date-based canonical used by news-clipping detail pages.
-      const slug = item.title.includes('뉴스클리핑') && item.publishedAt
-        ? item.publishedAt
-        : item.id;
-      return {
-        url: `${baseUrl}/newsletter/${encodeURIComponent(slug)}`,
-        changeFrequency: 'monthly' as const,
-        priority: 0.6,
-      };
-    }),
+    ...newsletters.filter(item => item.title).map(item => ({
+      url: `${baseUrl}${newsletterPath(item)}`,
+      changeFrequency: 'monthly' as const,
+      priority: 0.6,
+    })),
     ...briefings.map(item => ({
       url: `${baseUrl}/research/briefings/${item.briefing_date}`,
       changeFrequency: 'monthly' as const,

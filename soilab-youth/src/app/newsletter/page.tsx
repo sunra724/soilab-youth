@@ -254,7 +254,7 @@ export default async function NewsletterPage() {
 
           <YouthOpportunitySection />
 
-          <div className="mt-12 rounded-2xl bg-[#F8F9FC] p-6">
+          <div id="subscribe" className="mt-12 scroll-mt-6 rounded-2xl bg-[#F8F9FC] p-6">
             <h2 className="font-semibold text-gray-900">뉴스클리핑을 이메일로 받아보세요</h2>
             <p className="mt-2 text-sm leading-6 text-gray-500">
               신청 후 확인 메일의 버튼을 눌러야 구독이 시작됩니다.

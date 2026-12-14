@@ -20,7 +20,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const entries: MetadataRoute.Sitemap = [
     ...archiveSitemapPaths().map(path => ({ url: `${baseUrl}${path}`, lastModified: archiveLastModified(path), changeFrequency: 'monthly' as const, priority: 0.8 })),
-    { url: baseUrl, changeFrequency: 'monthly', priority: 1 },
+    { url: baseUrl, changeFrequency: 'weekly', priority: 1 },
+    { url: `${baseUrl}/casebook`, changeFrequency: 'yearly', priority: 0.7 },
     { url: `${baseUrl}/partnership`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${baseUrl}/livinglab`, changeFrequency: 'monthly', priority: 0.9 },
     { url: `${baseUrl}/livinglab/family`, changeFrequency: 'monthly', priority: 0.8 },
@@ -29,8 +30,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/research/evidence`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${baseUrl}/research/notes`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${baseUrl}/research/notes/incheon-research`, changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${baseUrl}/research/support`, lastModified: '2026-09-07', changeFrequency: 'weekly', priority: 0.7 },
-    { url: `${baseUrl}/research/statistics`, lastModified: '2026-09-07', changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${baseUrl}/research/support`, lastModified: '2026-12-14', changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${baseUrl}/research/statistics`, lastModified: '2026-12-14', changeFrequency: 'monthly', priority: 0.7 },
     { url: `${baseUrl}/research/topics`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${baseUrl}/research/briefings`, changeFrequency: 'daily', priority: 0.7 },
     ...evidenceLibrary.map(item => ({ url: `${baseUrl}/research/evidence/${item.id}`, changeFrequency: 'monthly' as const, priority: 0.6 })),

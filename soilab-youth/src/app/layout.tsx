@@ -8,8 +8,6 @@ import {
 } from "@/lib/metadata";
 import "./globals.css";
 
-const GOOGLE_ANALYTICS_ID = "G-KR3RH3S8KX";
-
 const notoSansKR = Noto_Sans_KR({
   variable: "--font-noto-sans-kr",
   subsets: ["latin"],
@@ -73,21 +71,8 @@ export default function RootLayout({
           ],
         }).replace(/</g, '\\u003c') }} />
         {children}
+        <Script src="/center-measurement.js" strategy="afterInteractive" />
       </body>
-      <Script
-        src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ANALYTICS_ID}`}
-        strategy="afterInteractive"
-      />
-      <Script id="google-analytics" strategy="afterInteractive">
-        {`
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('js', new Date());
-          gtag('config', '${GOOGLE_ANALYTICS_ID}', {
-            page_location: location.origin + location.pathname
-          });
-        `}
-      </Script>
     </html>
   );
 }

@@ -6,7 +6,7 @@ import { pageMetadata } from '@/lib/metadata';
 
 export const metadata = pageMetadata({
   path: '/partnership',
-  title: '기관 협력 | 청년지원 사업 기획·운영',
+  title: '기관·기업 협력 문의 | 청년지원 사업 위탁·운영과 사회공헌',
   description: '지자체·청년센터·복지기관과 함께하는 소이랩의 청년지원 사업 수행 범위, 역할 분담, 결과물과 협의 절차를 안내합니다.',
 });
 
@@ -95,6 +95,7 @@ export default function PartnershipPage() {
               <a href="#returning-youth-group" className={`${button} bg-white text-navy`}>4주 소모임 운영안 보기</a>
               <a href="#scope" className={`${button} border border-white/60 text-white hover:bg-white/10`}>수행 범위 살펴보기</a>
               <a href="#inquiry" className={`${button} border border-white/60 text-white hover:bg-white/10`}>기관 협력 문의</a>
+              <a href="https://csr.soilab-youth.kr/#inquiry" className={`${button} bg-white text-navy hover:bg-cyan-50`}>기업 사회공헌 문의 ↗</a>
             </div>
           </div>
         </section>
@@ -205,7 +206,7 @@ export default function PartnershipPage() {
                 <p className="text-xs font-bold text-forest">종료 사업 · 공개 실적</p>
                 <h3 className="mt-3 text-lg font-bold text-navy">2025 고립·은둔 청년 지원사업</h3>
                 <p className="mt-4 text-sm leading-7 text-gray-600">발굴·등록·이수와 지역기관 연계를 구분한 공개 지표 및 성과 사례집을 확인할 수 있습니다.</p>
-                <Link href="/#stats" className="mt-5 inline-flex min-h-11 items-center text-sm font-bold text-navy underline underline-offset-4">2025년 성과와 사례집 안내 →</Link>
+                <Link href="/casebook" className="mt-5 inline-flex min-h-11 items-center text-sm font-bold text-navy underline underline-offset-4">2025년 성과와 사례집 안내 →</Link>
               </article>
               <article className="rounded-2xl border border-gray-200 bg-white p-6 sm:p-8">
                 <p className="text-xs font-bold text-forest">2026년 운영 중</p>
@@ -252,6 +253,7 @@ export default function PartnershipPage() {
               <h2 id="inquiry-title" className="break-keep text-2xl font-bold sm:text-3xl">우리 기관에 필요한 운영 범위를 알려주세요</h2>
               <p className="mt-5 text-sm leading-8 text-white/85">기관명, 운영 지역, 지원 대상, 희망 일정과 맡기고 싶은 업무를 보내주세요. 예산이 정해져 있다면 함께 알려주시면 수행 범위를 협의하는 데 도움이 됩니다.</p>
               <a href={youthBusinessInquiryHref()} className={`${button} mt-6 bg-white text-navy`}>기관 협력 문의 메일 쓰기</a>
+              <a href="https://csr.soilab-youth.kr/#inquiry" className="mt-4 block py-2 text-sm font-bold underline underline-offset-4">기업 사회공헌 프로그램과 문의 방법 ↗</a>
               <p className="mt-4 text-xs leading-6 text-white/80">이메일 앱이 열립니다. 참여자의 이름·건강정보 등 개인 사례는 적지 말아 주세요.</p>
             </div>
             <div className="rounded-2xl border border-white/25 p-6 sm:p-8">

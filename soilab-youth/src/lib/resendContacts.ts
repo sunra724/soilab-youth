@@ -63,47 +63,33 @@ export async function subscribeToNewsletter(resend: Resend, email: string) {
     throw new Error('뉴스레터 구독자 목록 설정이 아직 완료되지 않았습니다.');
   }
 
-  if (target.type === 'audience') {
-    const { data: existing } = await resend.contacts.get({
-      audienceId: target.id,
-      email,
+  const audience = target.type === 'audience' ? { audienceId: target.id } : {};
+  const { data: existing } = await resend.contacts.get({ ...audience, email });
+  if (!existing?.id) {
+    const result = await resend.contacts.create({
+      ...audience, email, unsubscribed: false,
+      ...(target.type === 'segment' ? { segments: [{ id: target.id }] } : {}),
     });
-
-    if (existing?.id) {
-      return resend.contacts.update({
-        audienceId: target.id,
-        email,
-        unsubscribed: false,
-      });
-    }
-
-    return resend.contacts.create({
-      audienceId: target.id,
-      email,
-      unsubscribed: false,
-    });
+    return { error: result.error, newlySubscribed: !!result.data?.id };
   }
 
-  const { data: existing } = await resend.contacts.get({ email });
-
-  if (existing?.id) {
-    const updated = await resend.contacts.update({
-      email,
-      unsubscribed: false,
-    });
-
-    if (!updated.error) {
-      await resend.contacts.segments.add({ email, segmentId: target.id });
+  let newlySubscribed = existing.unsubscribed;
+  if (target.type === 'segment') {
+    // A Resend contact may exist in a different list. Replays must not count as new.
+    const membership = await resend.contacts.segments.list({ email });
+    const included = membership.data?.data.some(segment => segment.id === target.id);
+    if (!included) {
+      const result = await resend.contacts.segments.add({ email, segmentId: target.id });
+      if (result.error) return { error: result.error, newlySubscribed: false };
+      // If the list was incomplete, avoid inferring a new signup from an upsert.
+      newlySubscribed ||= !!membership.data && !membership.data.has_more;
     }
-
-    return updated;
   }
-
-  return resend.contacts.create({
-    email,
-    unsubscribed: false,
-    segments: [{ id: target.id }],
-  });
+  if (existing.unsubscribed) {
+    const result = await resend.contacts.update({ ...audience, email, unsubscribed: false });
+    if (result.error) return { error: result.error, newlySubscribed: false };
+  }
+  return { error: null, newlySubscribed };
 }
 
 export async function unsubscribeFromNewsletter(resend: Resend, email: string) {

@@ -22,13 +22,20 @@ export async function POST(request: Request) {
 
   try {
     const resend = new Resend(process.env.RESEND_API_KEY);
-    const { error } = await subscribeToNewsletter(resend, payload.email);
-    if (error) throw new Error(JSON.stringify(error));
+    const { error, newlySubscribed } = await subscribeToNewsletter(resend, payload.email);
+    if (error) throw new Error('Newsletter provider failed');
 
-    return NextResponse.redirect(
+    const response = NextResponse.redirect(
       new URL('/newsletter/confirmed?status=done', request.url),
       303,
     );
+    response.headers.set('Cache-Control', 'no-store');
+    if (newlySubscribed) {
+      response.cookies.set('newsletter_completed', '1', {
+        path: '/newsletter/confirmed', secure: true, sameSite: 'lax', maxAge: 90,
+      });
+    }
+    return response;
   } catch (error) {
     console.error('[subscribe-newsletter/confirm]', error);
     return NextResponse.redirect(

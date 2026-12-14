@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // The retired PDF now points to the public access instructions.
+      {
+        source: encodeURI('/소이랩_고립은둔청년지원사업_성과사례집.pdf'),
+        destination: '/casebook',
+        permanent: true,
+      },
       // Literal abbreviated links previously shared outside the website.
       {
         source: '/.../youth-social-security-and',

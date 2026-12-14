@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
-export const SITE_NAME = '협동조합 소이랩 고립·은둔 청년 지원센터';
-export const SITE_DESCRIPTION = '대구 지역 청년의 일상회복과 사회연결을 함께하는 협동조합 소이랩입니다. 청년다다름 대구제작소·청년 탄탄대로 운영 안내와 기관 협력 범위, 2025년 공개 실적을 확인하세요.';
+export const SITE_NAME = '대구 고립·은둔 청년 지원센터 | 협동조합 소이랩';
+export const SITE_DESCRIPTION = '대구 고립·은둔 청년과 가족을 위한 지원 문의처와 청년다다름 대구제작소·청년 탄탄대로 운영 정보를 확인하세요. 정책 연구, 청년지원 사업 위탁과 기업 사회공헌 협력 방법도 안내합니다.';
 export const DEFAULT_OG_IMAGE = '/opengraph-image';
 
 interface PageMetadataParams {

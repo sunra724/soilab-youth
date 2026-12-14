@@ -206,6 +206,7 @@ export default function ProgramsSection() {
                 현재 사업 운영 안내
               </a>
               <Link href="/partnership" className="mt-4 block text-sm font-semibold text-white underline underline-offset-4">기관 협력 범위와 절차 보기 →</Link>
+              <Link href="/research/support" className="mt-4 block text-sm font-semibold text-white underline underline-offset-4">청년·가족 지원 문의처 찾기 →</Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-gray-100">
               {PARTICIPATION_GUIDES.map((plan) => (

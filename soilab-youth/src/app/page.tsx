@@ -1,4 +1,5 @@
 import { SeriesPreview } from '@/components/series/Archive';
+import HomeQuestions from '@/components/sections/HomeQuestions';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import HeroSection from '@/components/sections/HeroSection';
@@ -18,9 +19,10 @@ export default function Home() {
       <Header />
       <main>
         <HeroSection />
+        <ProgramsSection />
+        <HomeQuestions />
         <InstitutionServicesSection />
         <AboutSection />
-        <ProgramsSection />
         <FamilyLivingLabPreview />
         <CsrPreviewSection />
         <StatsSection />

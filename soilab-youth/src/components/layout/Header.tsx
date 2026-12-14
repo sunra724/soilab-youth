@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const NAV_ITEMS = [
+  { label: '지원 안내', href: '/research/support' },
   { label: '소개', href: '/#about' },
   { label: '사업', href: '/#programs' },
   { label: '리빙랩', href: '/livinglab' },
@@ -35,7 +36,8 @@ export default function Header() {
 
   const isCurrent = (href: string) => {
     if (href === '/series') return pathname.startsWith('/series');
-    if (href === '/research') return pathname.startsWith('/research');
+    if (href === '/research/support') return pathname === href;
+    if (href === '/research') return pathname.startsWith('/research') && pathname !== '/research/support';
     if (href === '/livinglab') return pathname === '/livinglab' || pathname.startsWith('/livinglab/');
     if (href === '/cardnews') return pathname.startsWith('/cardnews');
     if (href === '/newsletter') return pathname.startsWith('/newsletter');
@@ -128,7 +130,7 @@ export default function Header() {
 
       {/* 모바일 메뉴 */}
       {menuOpen && (
-        <div className="xl:hidden bg-white border-t border-gray-100 px-4 pb-4">
+        <div className="xl:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto bg-white border-t border-gray-100 px-4 pb-4">
           {NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
@@ -150,6 +152,7 @@ export default function Header() {
           ))}
           <a
             href={contactHref}
+            onClick={() => setMenuOpen(false)}
             className="mt-3 block w-full text-center py-3 rounded-lg text-sm font-semibold text-white"
             style={{ background: '#46549C' }}
           >

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import snapshot from '@/data/research-statistics.json';
 import type { StatisticRow } from '@/lib/research/statistics-core';
 
-export const metadata: Metadata = { title: '청년의 관계와 고립을 읽는 통계', description: 'KOSIS 2025년 사회적 관계망·외로움·사회적 고립감 통계. 전국 연령대별 수치와 대구 전체 연령 맥락을 구분합니다.', alternates: { canonical: '/research/statistics' } };
+export const metadata: Metadata = { title: '청년 고립과 외로움 통계 | 전국 청년과 대구 전체 연령 자료', description: 'KOSIS 2025년 사회적 관계망·외로움·사회적 고립감 통계. 전국 연령대별 수치와 대구 전체 연령 맥락을 구분합니다.', alternates: { canonical: '/research/statistics' } };
 
 function Values({ rows, caption }: { rows: StatisticRow[]; caption: string }) {
   return <div className="research-table-scroll" tabIndex={0} role="region" aria-label={caption}><table className="research-table research-stat-table"><caption>{caption} · {snapshot.period}년</caption><thead><tr><th scope="col">대상</th><th scope="col">문항</th><th scope="col">값</th></tr></thead><tbody>{rows.map(row => <tr key={`${row.population}/${row.metric}`}><th scope="row">{row.population}</th><td>{row.metric}</td><td className="research-stat-value">{row.value}{row.unit === '%' ? '%' : '점'}</td></tr>)}</tbody></table></div>;

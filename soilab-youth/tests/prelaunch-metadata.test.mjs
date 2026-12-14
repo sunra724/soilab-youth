@@ -54,7 +54,9 @@ test('뉴스레터는 searchParams 없이 정적 첫 화면을 만들고 GA에�
   ]);
 
   assert.doesNotMatch(newsletterPage, /\bsearchParams\b/u);
-  assert.match(rootLayout, /page_location:\s*location\.origin \+ location\.pathname/u);
+  assert.ok(rootLayout.includes('/center-measurement.js'));
+  const tag = await readFile(new URL('../public/center-measurement.js', import.meta.url), 'utf8');
+  assert.match(tag, /page_location:\s*location\.origin \+ location\.pathname/u);
   assert.match(unsubscribePage, /robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/u);
   assert.match(unsubscribePage, /referrer:\s*'no-referrer'/u);
 });

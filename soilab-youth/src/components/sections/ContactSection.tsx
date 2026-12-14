@@ -27,7 +27,7 @@ export default function ContactSection() {
               <a href={familyInquiryHref()} className="rounded-lg border border-white/50 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/10">가족지원 리빙랩 도입 문의</a>
             </div>
             <Link href="/partnership" className="mt-5 inline-flex min-h-11 items-center text-sm font-semibold text-white underline underline-offset-4">기관 협력 범위와 절차 보기 →</Link>
-            <p className="mt-5 text-xs leading-6 text-white/85">청년·가족의 참여 문의는 <a href="https://bridge.soilab-youth.kr/#youth-projects" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">현재 사업 운영 안내</a>에서 대상과 모집 여부를 확인해 주세요.</p>
+            <p className="mt-5 text-xs leading-6 text-white/85">청년·가족은 <Link href="/research/support" className="font-semibold underline underline-offset-4">지원 문의처</Link>를 살펴보세요. 소이랩 사업은 <a href="https://bridge.soilab-youth.kr/#youth-projects" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">현재 사업 운영 안내</a>에서 대상과 모집 여부를 확인해 주세요.</p>
           </div>
 
           {/* 오른쪽 연락처 카드 */}

@@ -23,7 +23,7 @@ export default async function NewsletterPreviewSection() {
           <div className="w-10 h-0.5 mx-auto mb-4" style={{ background: '#46549C' }} />
           <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">뉴스레터</h2>
           <p className="text-gray-500 text-sm mt-2">
-            매일 뉴스클리핑과 소이랩 고립·은둔 청년 지원센터의 기관 소식을 받아보세요.
+            청년 지원 관련 기사가 있는 날, 다시봄 뉴스클리핑을 이메일로 받아보세요.
           </p>
         </div>
 
@@ -57,7 +57,8 @@ export default async function NewsletterPreviewSection() {
           </div>
         )}
 
-        <div className="text-center mt-8">
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link href="/newsletter#subscribe" className="inline-flex min-h-11 items-center rounded-lg bg-navy px-6 py-3 text-sm font-semibold text-white hover:bg-navy-dark">뉴스클리핑 구독하기</Link>
           <Link href="/newsletter"
                 className="inline-flex items-center gap-1.5 text-sm font-semibold px-6 py-3 rounded-lg border transition-colors"
                 style={{ borderColor: '#46549C', color: '#46549C' }}>

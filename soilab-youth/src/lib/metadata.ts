@@ -4,6 +4,11 @@ export const SITE_NAME = '대구 고립·은둔 청년 지원센터 | 협동조�
 export const SITE_DESCRIPTION = '대구 고립·은둔 청년과 가족을 위한 지원 문의처와 청년다다름 대구제작소·청년 탄탄대로 운영 정보를 확인하세요. 정책 연구, 청년지원 사업 위탁과 기업 사회공헌 협력 방법도 안내합니다.';
 export const DEFAULT_OG_IMAGE = '/opengraph-image';
 
+export function searchExcerpt(value: string) {
+  const chars = Array.from(value.replace(/\s+/g, ' ').trim());
+  return chars.length <= 155 ? chars.join('') : chars.slice(0, 154).join('').trimEnd() + '…';
+}
+
 interface PageMetadataParams {
   path: string;
   title: string;

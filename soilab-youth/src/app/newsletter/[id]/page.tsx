@@ -8,7 +8,8 @@ import {
   SUPPORT_RESOURCES,
 } from '@/config/supportResources';
 import { pageMetadata } from '@/lib/metadata';
-import { getNewsletterDetail } from '@/lib/notion';
+import { getNewsletterDetail, getNewsletterList } from '@/lib/notion';
+import { archivePath, isNewsClipping, newsletterPath, PAGE_SIZE } from '@/lib/newsletter-path';
 import { formatDate } from '@/lib/utils';
 
 export const revalidate = 600;
@@ -65,6 +66,10 @@ export default async function NewsletterDetailPage({
   if (!newsletter) notFound();
 
   const clipping = newsletter.title.includes('뉴스클리핑');
+  const issues = clipping ? (await getNewsletterList()).filter(isNewsClipping) : [];
+  const position = issues.findIndex(issue => newsletterPath(issue) === newsletterPath(newsletter));
+  const older = position >= 0 ? issues[position + 1] : undefined;
+  const newer = position > 0 ? issues[position - 1] : undefined;
 
   return (
     <>
@@ -190,6 +195,13 @@ export default async function NewsletterDetailPage({
             </section>
           )}
 
+          {position >= 0 && (
+            <nav aria-label="뉴스클리핑 회차" className="mt-8 flex flex-wrap justify-between gap-4 border-t border-gray-200 pt-5 text-sm font-semibold text-[#196a83]">
+              {older && <Link prefetch={false} href={newsletterPath(older)}>← 이전 호 · {older.publishedAt}</Link>}
+              <Link href={`${archivePath(Math.floor(position / PAGE_SIZE) + 1)}#clippings`}>이 시기 뉴스클리핑</Link>
+              {newer && <Link prefetch={false} href={newsletterPath(newer)}>다음 호 · {newer.publishedAt} →</Link>}
+            </nav>
+          )}
           <Link
             href="/newsletter"
             className="mt-8 inline-flex text-sm font-semibold text-[#248DAC] hover:underline"

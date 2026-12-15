@@ -4,7 +4,7 @@ import { researchTopics } from '@/data/research';
 import { researchNotes } from '@/data/research-notes';
 import { getSourceCatalog } from '@/lib/research/catalog';
 import { getCardNewsList, getNewsletterList } from '@/lib/notion';
-import { newsletterPath } from '@/lib/newsletter-path';
+import { archivePath, clippingPages, isNewsClipping, newsletterPath } from '@/lib/newsletter-path';
 import { getPublicBriefingIndex } from '@/lib/research/db';
 
 export const dynamic = 'force-dynamic';
@@ -39,6 +39,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...researchNotes.map(item => ({ url: `${baseUrl}/research/notes/${item.id}`, lastModified: item.publishedAt, changeFrequency: 'monthly' as const, priority: 0.6 })),
     { url: `${baseUrl}/cardnews`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${baseUrl}/newsletter`, changeFrequency: 'daily', priority: 0.7 },
+    ...clippingPages(newsletters.filter(isNewsClipping).length).slice(1).map(page => ({
+      url: `${baseUrl}${archivePath(page)}`,
+      changeFrequency: 'daily' as const,
+      priority: 0.6,
+    })),
     ...cardNews.filter(item => item.title).map(item => ({
       url: `${baseUrl}/cardnews/${encodeURIComponent(item.id)}`,
       changeFrequency: 'monthly' as const,

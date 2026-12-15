@@ -4,11 +4,17 @@ import { notFound } from 'next/navigation';
 import EvidenceCard from '@/components/research/EvidenceCard';
 import { researchTopics } from '@/data/research';
 import { getSourceCatalog } from '@/lib/research/catalog';
+import { pageMetadata, searchExcerpt } from '@/lib/metadata';
 
 export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  return { title: researchTopics.find(item => item.id === id)?.name ?? '주제별 검토', alternates: { canonical: `/research/topics/${id}` } };
+  const topic = researchTopics.find(item => item.id === id);
+  if (!topic) notFound();
+  return pageMetadata({
+    path: `/research/topics/${topic.id}`, title: topic.name,
+    description: searchExcerpt(`${topic.question} ${topic.description}`),
+  });
 }
 export default async function TopicPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

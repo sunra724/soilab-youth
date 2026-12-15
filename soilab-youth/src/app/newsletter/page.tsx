@@ -12,7 +12,8 @@ import { newsletterPath } from '@/lib/newsletter-path';
 import { getNewsletterList } from '@/lib/notion';
 import { resolveTelegramChannelUrl } from '@/lib/telegram';
 import { formatDate } from '@/lib/utils';
-import NewsletterArchive, { isNewsClipping } from './NewsletterArchive';
+import NewsletterArchive from './NewsletterArchive';
+import { isNewsClipping } from '@/lib/newsletter-path';
 import NewsletterSubscribeForm from './NewsletterSubscribeForm';
 import YouthOpportunitySection from './YouthOpportunitySection';
 

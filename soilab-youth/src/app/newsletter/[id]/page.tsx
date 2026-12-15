@@ -100,6 +100,8 @@ export default async function NewsletterDetailPage({
                     >
                       <p className="text-xs font-bold text-[#248DAC]">
                         {String(index + 1).padStart(2, '0')}
+                        {article.category && ` · ${article.category}`}
+                        {article.pastFeature && ' · 지난 기획'}
                       </p>
                       <a
                         href={article.url}

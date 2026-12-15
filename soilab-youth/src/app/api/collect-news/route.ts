@@ -11,7 +11,8 @@ import {
   decodeGoogleNewsUrls,
   stripGoogleNewsPublisher,
 } from '@/lib/googleNews';
-import { isSameNewsStory } from '@/lib/newsletterDedupe';
+import { clippingAge, sameClippingStory, FEATURE_DAYS, SEARCH_DAYS } from '@/lib/publicClipping';
+import { kstDateKey } from '@/lib/newsletterBackfillDate';
 import {
   CANDIDATE_PROPS,
 } from '@/lib/notionSchema';
@@ -44,7 +45,7 @@ interface ExistingReferences {
 }
 
 function googleRssUrl(query: string) {
-  return `https://news.google.com/rss/search?q=${encodeURIComponent(`${query} when:30d`)}&hl=ko&gl=KR&ceid=KR:ko`;
+  return `https://news.google.com/rss/search?q=${encodeURIComponent(`${query} when:${SEARCH_DAYS}d`)}&hl=ko&gl=KR&ceid=KR:ko`;
 }
 
 function numberEnv(name: string, fallback: number, max: number) {
@@ -69,7 +70,7 @@ async function getExistingReferences(): Promise<ExistingReferences> {
   const stories: ExistingReferences['stories'] = [];
   let startCursor: string | undefined;
   const since = new Date();
-  since.setUTCDate(since.getUTCDate() - 60);
+  since.setUTCDate(since.getUTCDate() - FEATURE_DAYS - 3);
 
   try {
     do {
@@ -78,7 +79,7 @@ async function getExistingReferences(): Promise<ExistingReferences> {
         page_size: 100,
         filter: {
           property: CANDIDATE_PROPS.collectedAt,
-          date: { on_or_after: since.toISOString().slice(0, 10) },
+          date: { on_or_after: kstDateKey(since) },
         },
         ...(startCursor ? { start_cursor: startCursor } : {}),
       });
@@ -101,27 +102,36 @@ async function getExistingReferences(): Promise<ExistingReferences> {
         : undefined;
     } while (startCursor);
   } catch (error) {
-    console.error('[collect] getExistingReferences:', error);
+    console.error('[collect] reference lookup failed', error instanceof Error ? error.name : 'notion');
+    throw new Error('기존 기사 확인 실패');
   }
 
   return { urls, titles, stories };
 }
 
-function toIsoDate(pubDate: string) {
-  const date = new Date(pubDate);
-  return Number.isNaN(date.getTime())
-    ? new Date().toISOString().slice(0, 10)
-    : date.toISOString().slice(0, 10);
+function candidateCategory(title: string) {
+  // Keep the existing Notion select options independent of public display labels.
+  switch (classifyNewsCategory(title)) {
+    case '가족돌봄청년': return '가족돌봄';
+    case '탈가정·가정 밖 청년': return '탈가정';
+    case '자립준비청년': return '자립준비';
+    case '고립·은둔청년': return '고립은둔';
+    case '지역사회 대응': return '기타';
+    default: return '청년지원';
+  }
 }
 
 async function readRawCandidates() {
+  const today = kstDateKey(new Date());
   const candidates = new Map<string, RawNewsCandidate>();
+  const groups: RawNewsCandidate[][] = [];
   const errors: string[] = [];
   const perQuery = numberEnv('NEWS_ITEM_LIMIT_PER_QUERY', 8, 15);
   const poolLimit = numberEnv('NEWS_DECODE_POOL_LIMIT', 60, 100);
 
   for (const query of NEWS_SEARCH_QUERIES) {
-    if (candidates.size >= poolLimit) break;
+    const group: RawNewsCandidate[] = [];
+    groups.push(group);
 
     try {
       const rss = await parser.parseURL(googleRssUrl(query));
@@ -132,7 +142,9 @@ async function readRawCandidates() {
         const title = stripGoogleNewsPublisher(item.title ?? '', source);
         const description = item.contentSnippet ?? item.content ?? '';
 
-        if (!encodedUrl || candidates.has(encodedUrl) || !isRegisteredPressSource(source)) {
+        const pubDate = kstDateKey(item.pubDate || item.isoDate || '');
+        const days = clippingAge({ title, publishedAt: pubDate }, today);
+        if (!encodedUrl || !isRegisteredPressSource(source) || days == null || days > SEARCH_DAYS) {
           continue;
         }
 
@@ -142,19 +154,17 @@ async function readRawCandidates() {
           source,
           requirePublisher: true,
         });
-        if (preflight.status === 'rejected' && preflight.reason !== '포털·재배포 링크') {
+        if (preflight.status === 'rejected' || assessNewsPolicy({ title }).status === 'rejected') {
           continue;
         }
 
-        candidates.set(encodedUrl, {
+        group.push({
           title,
           encodedUrl,
           source,
-          pubDate: item.pubDate ?? new Date().toISOString(),
+          pubDate,
           description,
         });
-
-        if (candidates.size >= poolLimit) break;
       }
     } catch (error) {
       errors.push(`${query}: ${String(error)}`);
@@ -162,6 +172,14 @@ async function readRawCandidates() {
     }
   }
 
+  // Round robin prevents the first search terms from crowding out smaller groups.
+  for (let i = 0; i < perQuery && candidates.size < poolLimit; i++) {
+    for (const group of groups) {
+      const entry = group[i];
+      if (entry && !candidates.has(entry.encodedUrl)) candidates.set(entry.encodedUrl, entry);
+      if (candidates.size >= poolLimit) break;
+    }
+  }
   return { candidates: [...candidates.values()], errors };
 }
 
@@ -179,7 +197,7 @@ async function saveToNotion(item: {
       [CANDIDATE_PROPS.title]: { title: [{ text: { content: item.title } }] },
       [CANDIDATE_PROPS.url]: { url: item.url },
       [CANDIDATE_PROPS.source]: { rich_text: [{ text: { content: item.source } }] },
-      [CANDIDATE_PROPS.collectedAt]: { date: { start: toIsoDate(item.pubDate) } },
+      [CANDIDATE_PROPS.collectedAt]: { date: { start: item.pubDate } },
       [CANDIDATE_PROPS.summary]: {
         rich_text: item.reviewReason
           ? [{ text: { content: `[검수대기] ${item.reviewReason}` } }]
@@ -194,7 +212,7 @@ async function saveToNotion(item: {
 
 export async function GET(req: Request) {
   const auth = req.headers.get('authorization');
-  if (auth !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!process.env.CRON_SECRET || auth !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -219,8 +237,8 @@ export async function GET(req: Request) {
     if (existing.urls.has(url) || existing.titles.has(titleKey)) {
       continue;
     }
-    const publishedAt = toIsoDate(candidate.pubDate);
-    if (existing.stories.some((story) => isSameNewsStory(
+    const publishedAt = candidate.pubDate;
+    if (existing.stories.some((story) => sameClippingStory(
       { title: candidate.title, publishedAt },
       story,
     ))) {
@@ -242,7 +260,7 @@ export async function GET(req: Request) {
 
     const category = policy.status === 'review'
       ? REVIEW_PENDING_CATEGORY
-      : classifyNewsCategory(`${candidate.title} ${candidate.description}`);
+      : candidateCategory(candidate.title);
     await saveToNotion({
       title: candidate.title,
       url,

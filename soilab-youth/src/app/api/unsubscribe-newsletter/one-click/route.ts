@@ -20,8 +20,10 @@ export async function POST(request: Request) {
     && process.env.RESEND_API_KEY
   ) {
     const resend = new Resend(process.env.RESEND_API_KEY);
-    await unsubscribeFromNewsletter(resend, email);
+    const { error } = await unsubscribeFromNewsletter(resend, email);
+    if (error) return new Response(null, { status: 503 });
+    return new Response(null, { status: 204 });
   }
 
-  return new Response(null, { status: 204 });
+  return new Response(null, { status: process.env.RESEND_API_KEY ? 400 : 503 });
 }

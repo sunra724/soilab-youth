@@ -9,12 +9,21 @@ interface NewsItem {
   source: string;
   publishedAt: string;
   category: string;
+  pastFeature?: boolean;
 }
 
 const CATEGORY_COLOR: Record<string, string> = {
   고립은둔: '#46549C',
   청년지원: '#248DAC',
-  기타: '#888888',
+  '고립·은둔청년': '#394a89',
+  '가족돌봄청년': '#805627',
+  '자립준비청년': '#116854',
+  '탈가정·가정 밖 청년': '#714580',
+  '쉬었음·구직단념': '#32557a',
+  '경계선지능청년': '#744a32',
+  '마음건강': '#306560',
+  '지역사회 대응': '#4e6073',
+  기타: '#485966',
 };
 
 const COPYRIGHT_NOTICE = [
@@ -61,11 +70,6 @@ function formatPublishedAt(value: string) {
   }).format(date);
 }
 
-function categoryBadge(category: string) {
-  const color = CATEGORY_COLOR[category] ?? CATEGORY_COLOR.기타;
-  return `<span style="display:inline-block;background:${color};color:#fff;font-size:11px;font-weight:700;padding:2px 10px;border-radius:20px;letter-spacing:.04em">${escapeHtml(category)}</span>`;
-}
-
 function newsCard(item: NewsItem) {
   const metadata = [item.source, formatPublishedAt(item.publishedAt)]
     .filter(Boolean)
@@ -79,14 +83,14 @@ function newsCard(item: NewsItem) {
     <table width="100%" cellpadding="0" cellspacing="0" border="0">
       <tr>
         <td style="padding:18px 20px;background:#fff;border:1px solid #e8eaf0;border-radius:10px">
-          <div style="margin-bottom:8px">${categoryBadge(item.category)}</div>
+          ${item.pastFeature ? '<div style="color:#835524;font-size:13px;font-weight:700;margin-bottom:6px">지난 기획</div>' : ''}
           <div style="margin-bottom:7px">
             <a href="${articleUrl}" target="_blank" rel="noopener noreferrer"
-               style="font-size:15px;font-weight:700;color:#1a1f36;text-decoration:none;line-height:1.5">
+               style="font-size:16px;font-weight:700;color:#182f43;text-decoration:none;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere">
               ${escapeHtml(item.title)}
             </a>
           </div>
-          <div style="font-size:12px;color:#7b8190">${metadata}</div>
+          <div style="font-size:13px;color:#536374">${metadata}</div>
         </td>
       </tr>
     </table>
@@ -103,11 +107,11 @@ export function buildEmailHtml(params: {
   const {
     issueLabel,
     items,
-    previewText = '다시봄 뉴스클리핑 - 고립·은둔 청년과 회복 지원 현장의 주요 보도를 전합니다.',
+    previewText = '다시봄 뉴스클리핑 - 청년의 일상과 회복을 다룬 언론 보도를 전합니다.',
     unsubscribeUrl,
   } = params;
 
-  const byCategory: Record<string, NewsItem[]> = {};
+  const byCategory: Record<string, NewsItem[]> = Object.create(null);
   for (const item of items) {
     const category = item.category || '기타';
     if (!byCategory[category]) byCategory[category] = [];
@@ -143,10 +147,10 @@ ${categoryItems.map(newsCard).join('')}
 <table width="100%" cellpadding="0" cellspacing="0" border="0">
 <tr><td align="center" style="padding:32px 16px">
   <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%">
-    <tr><td style="background:#248DAC;border-radius:14px 14px 0 0;padding:32px 32px 28px">
+    <tr><td style="background:#176b79;border-radius:14px 14px 0 0;padding:26px 20px 24px">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;mso-table-lspace:0;mso-table-rspace:0">
         <tr>
-          <td bgcolor="#ffffff" style="background:#ffffff;color:#248DAC;font-size:11px;font-weight:700;padding:4px 12px;border-radius:20px;letter-spacing:.07em">
+          <td bgcolor="#ffffff" style="background:#ffffff;color:#176b79;font-size:11px;font-weight:700;padding:4px 12px;border-radius:20px;letter-spacing:.07em">
             ${escapeHtml(issueLabel)}
           </td>
         </tr>
@@ -155,18 +159,18 @@ ${categoryItems.map(newsCard).join('')}
         다시봄 뉴스클리핑
       </div>
       <div style="font-size:13px;color:#ffffff">
-        고립·은둔 청년과 회복 지원 현장을 위한 뉴스 큐레이션
+        청년의 일상과 회복을 함께 살피는 뉴스
       </div>
     </td></tr>
 
-    <tr><td style="background:#fff;padding:24px 32px 8px">
+    <tr><td style="background:#fff;padding:20px 18px 8px">
       <div style="font-size:14px;color:#444;line-height:1.8;border-left:3px solid #46549C;padding-left:14px">
         안녕하세요. 소이랩 다시봄 뉴스클리핑입니다.<br>
-        등록 언론사의 관련 보도 중 오늘 확인할 소식만 골라 원문으로 안내합니다.
+        오늘은 기사 ${items.length}건을 골랐습니다. 관심 있는 제목을 누르면 언론사 원문이 열립니다.
       </div>
     </td></tr>
 
-    <tr><td style="background:#f8f9fc;padding:24px 32px">
+    <tr><td style="background:#f8f9fc;padding:20px 18px">
       <table width="100%" cellpadding="0" cellspacing="0" border="0">
         ${sections}
       </table>
@@ -179,7 +183,7 @@ ${categoryItems.map(newsCard).join('')}
       </div>
     </td></tr>
 
-    <tr><td style="background:#eef7f9;border-top:1px solid #d8e9ee;border-radius:0 0 14px 14px;padding:24px 32px">
+    <tr><td style="background:#eef7f9;border-top:1px solid #d8e9ee;border-radius:0 0 14px 14px;padding:20px 18px">
       <div style="font-size:11px;color:#52616b;line-height:1.8;margin-bottom:14px">
         ${COPYRIGHT_NOTICE.map(escapeHtml).join('<br>')}
       </div>
@@ -214,7 +218,7 @@ export function buildEmailText(params: {
   ];
 
   for (const item of params.items) {
-    lines.push(`[${item.category}] ${item.title}`);
+    lines.push(`[${item.category}]${item.pastFeature ? ' [지난 기획]' : ''} ${item.title}`);
     lines.push([item.source, formatPublishedAt(item.publishedAt)].filter(Boolean).join(' · '));
     lines.push(item.url);
     lines.push('');

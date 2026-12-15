@@ -2,9 +2,12 @@ import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { Client } from '@notionhq/client';
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { assessNewsPolicy } from '@/config/keywords';
+import {
+  CLIPPING_VERSION, DAILY_LIMIT, FEATURE_DAYS, selectPublicClippings, testMailboxes,
+  uniqueMailboxes, type ClippingCandidate, type PublicClipping,
+} from '@/lib/publicClipping';
+import { addIsoDays } from '@/lib/newsletterBackfillDate';
 import { buildEmailHtml, buildEmailText } from '@/lib/emailTemplate';
-import { collapseRelatedNews } from '@/lib/newsletterDedupe';
 import {
   createSmtpTransporter,
   mailerMissingConfig,
@@ -26,15 +29,7 @@ import {
   NEWSLETTER_PROPS,
 } from '@/lib/notionSchema';
 
-interface SelectedNewsItem {
-  id: string;
-  title: string;
-  url: string;
-  source: string;
-  summary: string;
-  publishedAt: string;
-  category: string;
-}
+type SelectedNewsItem = PublicClipping;
 
 interface RecentNewsletterEmail {
   id?: string;
@@ -66,80 +61,50 @@ function createResendClient() {
   return process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : undefined;
 }
 
-async function getSelectedItems() {
-  const res = await notion.dataSources.query({
-    data_source_id: CANDIDATES_COLLECTION_ID,
-    filter: {
-      and: [
-        { property: CANDIDATE_PROPS.isSelected, checkbox: { equals: true } },
-        { property: CANDIDATE_PROPS.isSent, checkbox: { equals: false } },
-      ],
-    },
-    sorts: [{ property: CANDIDATE_PROPS.category, direction: 'ascending' }],
-  });
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return res.results.map((page: any): SelectedNewsItem => ({
-    id: page.id,
-    title: page.properties[CANDIDATE_PROPS.title]?.title?.[0]?.plain_text ?? '',
-    url: page.properties[CANDIDATE_PROPS.url]?.url ?? '',
-    source: page.properties[CANDIDATE_PROPS.source]?.rich_text?.[0]?.plain_text ?? '',
-    summary: page.properties[CANDIDATE_PROPS.summary]?.rich_text?.[0]?.plain_text ?? '',
-    publishedAt: page.properties[CANDIDATE_PROPS.collectedAt]?.date?.start ?? '',
-    category: page.properties[CANDIDATE_PROPS.category]?.select?.name ?? '기타',
-  }));
-}
-
-async function getAutoSelectableItems(limit: number) {
-  if (limit <= 0) {
-    return [];
-  }
-
+async function getCandidates(today: string, selected: boolean) {
   const res = await notion.dataSources.query({
     data_source_id: CANDIDATES_COLLECTION_ID,
     page_size: 100,
     filter: {
       and: [
         { property: CANDIDATE_PROPS.isSent, checkbox: { equals: false } },
-        { property: CANDIDATE_PROPS.isSelected, checkbox: { equals: false } },
+        { property: CANDIDATE_PROPS.collectedAt, date: { on_or_after: addIsoDays(today, -FEATURE_DAYS) } },
+        { property: CANDIDATE_PROPS.isSelected, checkbox: { equals: selected } },
       ],
     },
     sorts: [{ property: CANDIDATE_PROPS.collectedAt, direction: 'descending' }],
   });
 
-  const candidates = res.results
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .map((page: any): SelectedNewsItem => ({
-      id: page.id,
-      title: page.properties[CANDIDATE_PROPS.title]?.title?.[0]?.plain_text ?? '',
-      url: page.properties[CANDIDATE_PROPS.url]?.url ?? '',
-      source: page.properties[CANDIDATE_PROPS.source]?.rich_text?.[0]?.plain_text ?? '',
-      summary: page.properties[CANDIDATE_PROPS.summary]?.rich_text?.[0]?.plain_text ?? '',
-      publishedAt: page.properties[CANDIDATE_PROPS.collectedAt]?.date?.start ?? '',
-      category: page.properties[CANDIDATE_PROPS.category]?.select?.name ?? '기타',
-    }));
-
-  const publishedUrls = await getPublishedArchiveUrls();
-  return prioritizeAutoSelectableItems(
-    candidates.filter((candidate) => !publishedUrls.has(candidate.url)),
-    limit,
-  );
+  // Only public headline fields leave the candidate reader. Editorial notes
+  // must never be used as a public description or a keyword match.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return res.results.map((page: any): ClippingCandidate => ({
+    id: page.id,
+    title: page.properties[CANDIDATE_PROPS.title]?.title?.[0]?.plain_text ?? '',
+    url: page.properties[CANDIDATE_PROPS.url]?.url ?? '',
+    source: page.properties[CANDIDATE_PROPS.source]?.rich_text?.[0]?.plain_text ?? '',
+    publishedAt: page.properties[CANDIDATE_PROPS.collectedAt]?.date?.start ?? '',
+    category: page.properties[CANDIDATE_PROPS.category]?.select?.name ?? '기타',
+  }));
 }
 
-async function getPublishedArchiveUrls() {
-  const urls = new Set<string>();
+async function getPublishedArchive(today: string) {
+  const stories: Array<{ title: string; url: string; publishedAt: string }> = [];
   const archives = await notion.dataSources.query({
     data_source_id: NEWSLETTER_COLLECTION_ID,
     page_size: 30,
     filter: {
-      property: NEWSLETTER_PROPS.isPublic,
-      checkbox: { equals: true },
+      and: [
+        { property: NEWSLETTER_PROPS.isPublic, checkbox: { equals: true } },
+        { property: NEWSLETTER_PROPS.publishedAt, date: { on_or_after: addIsoDays(today, -FEATURE_DAYS - 3) } },
+      ],
     },
     sorts: [{ property: NEWSLETTER_PROPS.publishedAt, direction: 'descending' }],
   });
 
   await Promise.all(archives.results.map(async (archive) => {
     let startCursor: string | undefined;
+    let pending: typeof stories[number] | undefined;
 
     do {
       const blocks = await notion.blocks.children.list({
@@ -149,11 +114,15 @@ async function getPublishedArchiveUrls() {
       });
 
       for (const block of blocks.results) {
-        if (!('type' in block) || block.type !== 'bulleted_list_item') continue;
-        const href = block.bulleted_list_item.rich_text.find(
-          (text) => text.href,
-        )?.href;
-        if (href) urls.add(href);
+        if (!('type' in block)) continue;
+        if (block.type === 'bulleted_list_item') {
+          const text = block.bulleted_list_item.rich_text.find(part => part.href);
+          pending = text?.href ? { url: text.href, title: text.plain_text, publishedAt: '' } : undefined;
+          if (pending) stories.push(pending);
+        } else if (pending && block.type === 'paragraph') {
+          pending.publishedAt = block.paragraph.rich_text.map(part => part.plain_text).join('').match(/\d{4}-\d{2}-\d{2}/u)?.[0] ?? '';
+          pending = undefined;
+        }
       }
 
       startCursor = blocks.has_more && blocks.next_cursor
@@ -162,20 +131,22 @@ async function getPublishedArchiveUrls() {
     } while (startCursor);
   }));
 
-  return urls;
+  return stories;
 }
 
-async function markAsSelected(pageIds: string[]) {
-  await Promise.all(
-    pageIds.map((id) =>
-      notion.pages.update({
-        page_id: id,
-        properties: {
-          [CANDIDATE_PROPS.isSelected]: { checkbox: true },
-        },
-      })
-    )
-  );
+async function planIssue() {
+  const today = issueDateKey();
+  const selected = await getCandidates(today, true);
+  let history: ReturnType<typeof getPublishedArchive> | undefined;
+  const plan = async (candidates: ClippingCandidate[], limit: number, manual: boolean) => {
+    if (!selectPublicClippings(candidates, today, limit, [], manual).length) return [];
+    history ??= getPublishedArchive(today);
+    return selectPublicClippings(candidates, today, limit, await history, manual);
+  };
+  const manual = await plan(selected, DAILY_LIMIT, true);
+  const limit = autoSelectLimit();
+  const auto = manual.length || !limit ? [] : await plan(await getCandidates(today, false), limit, false);
+  return { selected, manual, auto, items: manual.length ? manual : auto };
 }
 
 async function markAsSent(pageIds: string[]) {
@@ -232,8 +203,8 @@ function buildArchiveSummary(items: SelectedNewsItem[]) {
   const categories = Array.from(new Set(items.map((item) => item.category)));
 
   return [
-    `고립·은둔 청년과 회복 지원 현장의 등록 언론사 기사 ${items.length}건을 안내합니다.`,
-    categories.length > 0 ? `주요 카테고리: ${categories.join(', ')}` : '',
+    `청년의 일상 회복과 지원 현장을 다룬 기사 ${items.length}건을 안내합니다.`,
+    categories.length > 0 ? `다룬 주제는 ${categories.join(', ')}입니다.` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -284,7 +255,7 @@ async function archiveNewsletter(issueNumber: number, label: string, items: Sele
             rich_text: [{
               type: 'text' as const,
               text: {
-                content: [item.source, item.publishedAt].filter(Boolean).join(' · '),
+                content: [item.source, item.publishedAt, item.category, item.pastFeature ? '지난 기획' : ''].filter(Boolean).join(' · '),
               },
             }],
           },
@@ -315,10 +286,7 @@ function chunk<T>(items: T[], size: number) {
 }
 
 function fallbackRecipientEmails() {
-  return (process.env.NEWSLETTER_TO ?? 'soilabcoop@gmail.com')
-    .split(',')
-    .map((email) => email.trim())
-    .filter(Boolean);
+  return uniqueMailboxes((process.env.NEWSLETTER_TO ?? 'soilabcoop@gmail.com').split(','));
 }
 
 async function getRecipients(resend?: Resend) {
@@ -328,32 +296,15 @@ async function getRecipients(resend?: Resend) {
     }
 
     const recipients = await listNewsletterRecipients(resend);
-    return recipients.map((recipient) => recipient.email);
+    return uniqueMailboxes(recipients.map((recipient) => recipient.email));
   }
 
   return fallbackRecipientEmails();
 }
 
-async function getTestRecipients(resend?: Resend) {
-  const testRecipients = process.env.NEWSLETTER_TEST_TO
-    ?.split(',')
-    .map((email) => email.trim())
-    .filter(Boolean);
-
-  if (testRecipients?.length) {
-    return testRecipients;
-  }
-
-  return getRecipients(resend);
-}
-
 function maskEmail(email: string) {
-  const [name, domain] = email.split('@');
-  if (!name || !domain) {
-    return email;
-  }
-
-  return `${name.slice(0, 2)}***@${domain}`;
+  const domain = email.split('@')[1];
+  return domain ? `***@${domain}` : '***';
 }
 
 function firstRecipientPreview(to?: string | string[]) {
@@ -402,30 +353,8 @@ function missingConfig() {
 function autoSelectLimit() {
   const value = Number(process.env.NEWSLETTER_AUTO_SELECT_COUNT ?? 0);
   return Number.isFinite(value) && value > 0
-    ? Math.min(7, Math.floor(value))
+    ? Math.min(DAILY_LIMIT, Math.floor(value))
     : 0;
-}
-
-function isSendableItem(item: SelectedNewsItem, allowReviewedSensitive: boolean) {
-  if (item.category === '검수대기') {
-    return false;
-  }
-
-  return assessNewsPolicy({
-    title: item.title,
-    description: item.summary,
-    source: item.source,
-    url: item.url,
-    requirePublisher: true,
-    allowReviewedSensitive,
-  }).status === 'accepted';
-}
-
-function prioritizeAutoSelectableItems(items: SelectedNewsItem[], limit: number) {
-  return collapseRelatedNews(
-    items.filter((item) => isSendableItem(item, false)),
-  )
-    .slice(0, Math.min(7, limit));
 }
 
 function itemMix(items: SelectedNewsItem[]) {
@@ -437,6 +366,7 @@ function itemMix(items: SelectedNewsItem[]) {
 }
 
 async function getReviewPendingCount() {
+  const today = issueDateKey();
   let count = 0;
   let startCursor: string | undefined;
 
@@ -448,6 +378,7 @@ async function getReviewPendingCount() {
         and: [
           { property: CANDIDATE_PROPS.category, select: { equals: '검수대기' } },
           { property: CANDIDATE_PROPS.isSent, checkbox: { equals: false } },
+          { property: CANDIDATE_PROPS.collectedAt, date: { on_or_after: addIsoDays(today, -FEATURE_DAYS) } },
         ],
       },
       ...(startCursor ? { start_cursor: startCursor } : {}),
@@ -462,15 +393,11 @@ async function getReviewPendingCount() {
 }
 
 async function buildDryRunPayload(resend?: Resend) {
-  const selectedItems = await getSelectedItems();
-  const items = selectedItems.filter((item) => isSendableItem(item, true));
-  const autoSelectableItems = items.length === 0
-    ? await getAutoSelectableItems(autoSelectLimit())
-    : [];
+  const { selected: selectedItems, manual: items, auto: autoSelectableItems } = await planIssue();
   const selectedMix = itemMix(items);
   const autoSelectableMix = itemMix(autoSelectableItems);
   const recipients = await getRecipients(resend);
-  const testRecipients = await getTestRecipients(resend);
+  const testRecipients = testMailboxes(process.env.NEWSLETTER_TEST_TO);
   const recentNewsletterEmails = resend
     ? await listRecentNewsletterEmails(resend)
     : { items: [] };
@@ -499,7 +426,8 @@ async function buildDryRunPayload(resend?: Resend) {
     recipientPreview: recipients.slice(0, 5).map(maskEmail),
     testRecipients: testRecipients.length,
     testRecipientPreview: testRecipients.slice(0, 5).map(maskEmail),
-    testRecipientSource: process.env.NEWSLETTER_TEST_TO ? 'NEWSLETTER_TEST_TO' : 'newsletter-list',
+    testRecipientSource: testRecipients.length ? 'NEWSLETTER_TEST_TO' : 'disabled',
+    editorialPolicy: CLIPPING_VERSION,
     sampleTitles: (items.length > 0 ? items : autoSelectableItems)
       .slice(0, 5)
       .map((item) => item.title),
@@ -517,7 +445,7 @@ async function buildDryRunPayload(resend?: Resend) {
 
 export async function GET(req: Request) {
   const auth = req.headers.get('authorization');
-  if (auth !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!process.env.CRON_SECRET || auth !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -525,13 +453,13 @@ export async function GET(req: Request) {
     const resend = createResendClient();
     return NextResponse.json(await buildDryRunPayload(resend));
   } catch (e) {
-    return NextResponse.json({ error: String(e), missingEnv: missingConfig() }, { status: 500 });
+    return NextResponse.json({ error: e instanceof Error ? e.name : 'preview_failed', missingEnv: missingConfig() }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   const auth = req.headers.get('authorization');
-  if (auth !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!process.env.CRON_SECRET || auth !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -542,7 +470,7 @@ export async function POST(req: Request) {
       const resend = createResendClient();
       return NextResponse.json(await buildDryRunPayload(resend));
     } catch (e) {
-      return NextResponse.json({ error: String(e), missingEnv: missingConfig() }, { status: 500 });
+      return NextResponse.json({ error: e instanceof Error ? e.name : 'preview_failed', missingEnv: missingConfig() }, { status: 500 });
     }
   }
 
@@ -564,18 +492,11 @@ export async function POST(req: Request) {
 
   try {
     const resend = createResendClient();
-    const manuallySelected = await getSelectedItems();
-    let items = manuallySelected.filter((item) => isSendableItem(item, true));
-
-    if (items.length === 0 || testMode) {
-      const autoItems = await getAutoSelectableItems(autoSelectLimit());
-      if (autoItems.length > 0) {
-        if (!testMode) {
-          await markAsSelected(autoItems.map((item) => item.id));
-        }
-        items = autoItems;
-      }
+    const testRecipients = testMailboxes(process.env.NEWSLETTER_TEST_TO);
+    if (testMode && !testRecipients.length) {
+      return NextResponse.json({ error: '테스트 전용 수신 주소가 필요합니다.' }, { status: 400 });
     }
+    const { items } = await planIssue();
 
     if (items.length === 0) {
       return NextResponse.json({
@@ -585,7 +506,7 @@ export async function POST(req: Request) {
 
     const label = issueLabel();
     const issueNumber = await getNextIssueNumber();
-    const recipients = testMode ? await getTestRecipients(resend) : await getRecipients(resend);
+    const recipients = testMode ? testRecipients : await getRecipients(resend);
 
     if (recipients.length === 0) {
       return NextResponse.json({
@@ -597,8 +518,7 @@ export async function POST(req: Request) {
     const unsubscribeEmail = process.env.NEWSLETTER_UNSUBSCRIBE_EMAIL ?? 'youth-news@soilabcoop.kr';
     const unsubscribeMailto = `mailto:${unsubscribeEmail}?subject=${encodeURIComponent('뉴스레터 수신거부')}`;
     const mailTransport = newsletterMailTransport();
-    const hasResendList = usesResendContactList();
-    const recoveredSuppressions = mailTransport === 'resend' && resend
+    const recoveredSuppressions = !testMode && mailTransport === 'resend' && resend
       ? await recoverResolvedBounceSuppressions(resend, recipients)
       : [];
 
@@ -609,63 +529,31 @@ export async function POST(req: Request) {
       );
     }
 
+    const messageFor = (recipient: string) => {
+      // Static addresses cannot be removed through the Resend subscriber API.
+      const managed = usesResendContactList();
+      const unsubscribeUrl = managed ? createUnsubscribeUrl(recipient) : undefined;
+      const headers: Record<string, string> = { 'List-Unsubscribe': `<${unsubscribeMailto}>` };
+      if (managed) {
+        headers['List-Unsubscribe'] = `<${createOneClickUnsubscribeUrl(recipient)}>, <${unsubscribeMailto}>`;
+        headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+      }
+      return {
+        from,
+        to: recipient,
+        replyTo: process.env.NEWSLETTER_REPLY_TO ?? unsubscribeEmail,
+        subject: `${testMode ? '[테스트] ' : ''}[다시봄 뉴스클리핑] ${label} · 기사 ${items.length}건`,
+        headers,
+        html: buildEmailHtml({ issueLabel: label, items, unsubscribeUrl }),
+        text: buildEmailText({ issueLabel: label, items, unsubscribeUrl }),
+      };
+    };
+
     if (mailTransport === 'smtp') {
       const transporter = createSmtpTransporter();
-
       for (const recipient of recipients) {
-        const unsubscribeUrl = createUnsubscribeUrl(recipient);
-        const oneClickUrl = createOneClickUnsubscribeUrl(recipient);
-        const info = await transporter.sendMail({
-          from,
-          to: recipient,
-          replyTo: process.env.NEWSLETTER_REPLY_TO ?? unsubscribeEmail,
-          subject: `${testMode ? '[테스트] ' : ''}[다시봄 뉴스클리핑] ${label} - 오늘의 주요 뉴스`,
-          headers: {
-            'List-Unsubscribe': `<${oneClickUrl}>, <${unsubscribeMailto}>`,
-            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-          },
-          html: buildEmailHtml({ issueLabel: label, items, unsubscribeUrl }),
-          text: buildEmailText({ issueLabel: label, items, unsubscribeUrl }),
-        });
-
-        emailIds.push(info.messageId ?? info.response ?? recipient);
-      }
-    } else if (hasResendList) {
-      if (!resend) {
-        throw new Error('RESEND_API_KEY is required for Resend newsletter sending.');
-      }
-
-      for (const recipientChunk of chunk(recipients, 50)) {
-        const { data, error } = await resend.batch.send(
-          recipientChunk.map((recipient) => {
-            const unsubscribeUrl = createUnsubscribeUrl(recipient);
-            const oneClickUrl = createOneClickUnsubscribeUrl(recipient);
-
-            return {
-              from,
-              to: recipient,
-              replyTo: process.env.NEWSLETTER_REPLY_TO ?? unsubscribeEmail,
-              subject: `${testMode ? '[테스트] ' : ''}[다시봄 뉴스클리핑] ${label} - 오늘의 주요 뉴스`,
-              headers: {
-                'List-Unsubscribe': `<${oneClickUrl}>, <${unsubscribeMailto}>`,
-                'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-              },
-              html: buildEmailHtml({ issueLabel: label, items, unsubscribeUrl }),
-              text: buildEmailText({ issueLabel: label, items, unsubscribeUrl }),
-            };
-          }),
-          { batchValidation: 'permissive' }
-        );
-
-        if (error) {
-          console.error('[send-newsletter] Resend batch error:', error);
-          return NextResponse.json({ error }, { status: 500 });
-        }
-
-        const batchIds = Array.isArray(data?.data)
-          ? data.data.map((item) => item.id).filter(Boolean)
-          : [];
-        emailIds.push(...batchIds);
+        const info = await transporter.sendMail(messageFor(recipient));
+        emailIds.push(info.messageId ?? info.response ?? 'smtp');
       }
     } else {
       if (!resend) {
@@ -673,26 +561,20 @@ export async function POST(req: Request) {
       }
 
       for (const recipientChunk of chunk(recipients, 50)) {
-        const { data, error } = await resend.emails.send({
-          from,
-          to: recipientChunk,
-          replyTo: process.env.NEWSLETTER_REPLY_TO ?? unsubscribeEmail,
-          subject: `${testMode ? '[테스트] ' : ''}[다시봄 뉴스클리핑] ${label} - 오늘의 주요 뉴스`,
-          headers: {
-            'List-Unsubscribe': `<${unsubscribeMailto}>`,
-          },
-          html: buildEmailHtml({ issueLabel: label, items }),
-          text: buildEmailText({ issueLabel: label, items }),
-        });
+        const { data, error } = await resend.batch.send(recipientChunk.map(messageFor));
 
         if (error) {
-          console.error('[send-newsletter] Resend error:', error);
-          return NextResponse.json({ error }, { status: 500 });
+          console.error('[send-newsletter] Resend batch error:', error.name);
+          return NextResponse.json({ error: '메일 서비스에서 발송을 확인하지 못했습니다.' }, { status: 502 });
         }
 
-        if (data?.id) {
-          emailIds.push(data.id);
+        const batchIds = Array.isArray(data?.data)
+          ? data.data.map((item) => item.id).filter(Boolean)
+          : [];
+        if (batchIds.length !== recipientChunk.length) {
+          return NextResponse.json({ error: '일부 수신자 발송을 확인할 수 없습니다.' }, { status: 502 });
         }
+        emailIds.push(...batchIds);
       }
     }
 
@@ -749,7 +631,7 @@ export async function POST(req: Request) {
       telegramError,
     });
   } catch (e) {
-    console.error('[send-newsletter]', e);
-    return NextResponse.json({ error: String(e) }, { status: 500 });
+    console.error('[send-newsletter]', e instanceof Error ? e.name : 'delivery_failed');
+    return NextResponse.json({ error: '뉴스클리핑 발송 상태를 확인해 주세요.' }, { status: 500 });
   }
 }

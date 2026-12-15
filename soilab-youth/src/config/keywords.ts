@@ -5,8 +5,8 @@ export const CORE_KEYWORDS = [
   '히키코모리',
   '사회적 고립',
   '관계 단절',
-  '니트',
-  'NEET',
+  '니트족',
+  '니트 청년',
   '쉬었음 청년',
   '구직단념',
   '사회적 처방',
@@ -14,6 +14,13 @@ export const CORE_KEYWORDS = [
   '자립준비청년',
   '경계선지능',
   '고립가구',
+  '가족돌봄청년',
+  '가족돌봄청소년',
+  '영케어러',
+  '보호종료아동',
+  '탈가정',
+  '가정 밖',
+  '청년도전지원사업',
 ] as const;
 
 export const SUPPLEMENTARY_KEYWORDS = [
@@ -81,21 +88,21 @@ export const STIGMATIZING_KEYWORDS = [
   '방구석',
 ] as const;
 
+// Every search group gets a turn before the shared URL decoding budget is filled.
 export const NEWS_SEARCH_QUERIES = [
   '고립 청년',
   '은둔 청년',
-  '은둔형 외톨이',
-  '사회적 고립 청년',
-  '관계 단절 청년',
-  '니트 청년',
-  'NEET 청년',
-  '쉬었음 청년',
-  '구직단념 청년',
-  '사회적 처방 청년',
-  '청년 마음건강',
-  '자립준비청년',
-  '경계선지능 청년',
-  '고립가구',
+  '가족돌봄청년 OR 가족돌봄청소년 OR 영케어러',
+  '자립준비청년 OR 보호종료아동',
+  '"가정 밖" 청소년 OR 탈가정 청년',
+  '"쉬었음" 청년 OR 구직단념 청년',
+  '경계선지능 청년 OR 느린학습자 청년',
+  '청년 마음건강 OR 청년 심리상담',
+  '사회적 고립 청년 OR 은둔형 외톨이',
+  '니트족 청년 OR NEET 청년',
+  '청년도전지원사업 OR 관계 단절 청년',
+  '고립가구 OR 사회적 처방 청년',
+  '위기청년 OR 청년미래센터',
 ] as const;
 
 export const REGISTERED_PRESS_SOURCES = [
@@ -219,22 +226,23 @@ export const PORTAL_OR_AGGREGATOR_DOMAINS = [
   'youtu.be',
 ] as const;
 
-const YOUTH_CONTEXT = [
-  '청년',
-  '청소년',
-  '청년층',
-  '청년도전',
-  '자립준비',
-  '경계선지능',
-  '구직단념',
-  '쉬었음',
-  '니트',
-  'NEET',
-  '은둔형 외톨이',
-  '히키코모리',
-  '고립가구',
-  '사회적 처방',
-] as const;
+const FAMILY = /가족돌봄(?:아동|청소년|청년)|영케어러|가족(?:을|의)?(?:직접)?(?:돌보는|돌보며|간병하는|부양하는)(?:아동|청소년|청년)/u;
+const INDEPENDENT = /자립준비(?:청년|아동)|보호종료(?:아동|청년)|보호종료후자립/u;
+const HOME = /(?:탈가정|가정밖|가출)(?:위기)?(?:청소년|청년)|청소년쉼터|청소년자립지원관/u;
+const EMPLOYMENT = /쉬었음|구직단념|니트족|청년니트(?!소재|의류|가디건|스웨터|웨어)|니트청년|청년도전지원사업/u;
+const LEARNING = /경계선지능|느린학습자/u;
+const WELLBEING = /마음건강|정신건강|심리상담|심리지원|청년우울|사회적처방/u;
+const ISOLATION = /고립|은둔|관계단절|히키코모리/u;
+const COMMUNITY = /고립(?:위험)?가구|고립이웃|사회적처방|고립예방(?:사업|활동|네트워크)|위기청년|청년미래센터/u;
+const HARMFUL_FRAME = /쓰레기\s*방|수염만\s*덥수룩|기생충|무임승차|부모\s*등골|눈높이(?:가)?\s*높아서|놀고\s*먹|놀고먹|보조금\s*받지|(?:그냥|계속)\s*쉴래|취업도.{0,8}(?:싫|안\s*한)|나태|게으르|게으른|게으름|병역\s*기피|살해|살인|성폭력|성범죄|학대|사망|변사|극단적\s*선택/u;
+
+function compact(value: string) {
+  return normalized(value).replace(/[\s·ㆍ"'“”‘’\-]/gu, '');
+}
+
+function employment(value: string) {
+  return EMPLOYMENT.test(compact(value)) || /\bneet\b|neet족|neet청년/iu.test(value);
+}
 
 const ALWAYS_REJECT_SENSITIVE_TITLE = [
   '숨진 채',
@@ -285,11 +293,13 @@ function matchesDomain(host: string, domain: string) {
 }
 
 export function hasCoreKeyword(value: string) {
-  return includesAny(value, CORE_KEYWORDS);
+  const text = compact(value);
+  return [FAMILY, INDEPENDENT, HOME, LEARNING, WELLBEING, ISOLATION, COMMUNITY].some(rule => rule.test(text))
+    || employment(value);
 }
 
 export function hasYouthContext(value: string) {
-  return includesAny(value, YOUTH_CONTEXT);
+  return /청년|청소년|영케어러|보호종료아동|가족돌봄아동/u.test(compact(value));
 }
 
 export function isRegisteredPressSource(source: string) {
@@ -363,20 +373,26 @@ export function assessNewsPolicy(input: NewsPolicyInput): NewsPolicyResult {
     return { status: 'rejected', reason: '핵심 키워드 없음' };
   }
 
-  const onlyBroadIsolation =
-    includesAny(combined, ['고립', '은둔'])
-    && !includesAny(combined, CORE_KEYWORDS.filter((keyword) =>
-      !['고립', '은둔'].includes(keyword)
-    ));
-  if (onlyBroadIsolation && !hasYouthContext(combined)) {
-    return { status: 'rejected', reason: '청년 맥락 없는 동음이의 보도' };
+  const context = compact(combined);
+  if (!hasYouthContext(combined) && !COMMUNITY.test(context)) {
+    return { status: 'rejected', reason: '청년 또는 지역사회 지원 맥락 없음' };
+  }
+  if (/니트(?:가디건|스웨터|웨어|의류|원단)|(?:폭설|산사태|수해|홍수|폭우|등산).{0,12}고립|고립.{0,10}구조대/u.test(context)) {
+    return { status: 'rejected', reason: '위기청년과 무관한 동음이의 보도' };
   }
 
-  if (includesAny(combined, EXCLUDED_KEYWORDS)) {
+  if (includesAny(combined.replace(/후원\s*종료/gu, ''), EXCLUDED_KEYWORDS)) {
     return { status: 'rejected', reason: '제외 주제' };
   }
 
+  if (input.requirePublisher && !input.source?.trim()) {
+    return { status: 'rejected', reason: '언론사 확인 필요' };
+  }
   if (input.url) {
+    if (!/^https?:\/\//iu.test(input.url) || /[\r\n]/u.test(input.url) || input.url.length > 600 ||
+        !URL.canParse(input.url) || new URL(input.url).username || new URL(input.url).password) {
+      return { status: 'rejected', reason: '잘못된 기사 링크' };
+    }
     if (isPortalOrAggregatorUrl(input.url)) {
       return { status: 'rejected', reason: '포털·재배포 링크' };
     }
@@ -410,7 +426,8 @@ export function assessNewsPolicy(input: NewsPolicyInput): NewsPolicyResult {
 
   const needsReview =
     includesAny(combined, SENSITIVE_KEYWORDS)
-    || includesAny(combined, STIGMATIZING_KEYWORDS);
+    || includesAny(combined, STIGMATIZING_KEYWORDS)
+    || HARMFUL_FRAME.test(normalized(combined));
   if (needsReview && !input.allowReviewedSensitive) {
     return { status: 'review', reason: '민감 보도 수동 검수 필요' };
   }
@@ -423,14 +440,13 @@ export function assessNewsPolicy(input: NewsPolicyInput): NewsPolicyResult {
 }
 
 export function classifyNewsCategory(value: string) {
-  if (includesAny(value, [
-    '자립준비청년',
-    '경계선지능',
-    '청년 마음건강',
-    '사회적 처방',
-    '청년도전지원사업',
-  ])) {
-    return '청년지원';
-  }
-  return '고립은둔';
+  const text = compact(value);
+  if (FAMILY.test(text)) return '가족돌봄청년';
+  if (INDEPENDENT.test(text)) return '자립준비청년';
+  if (HOME.test(text)) return '탈가정·가정 밖 청년';
+  if (LEARNING.test(text)) return '경계선지능청년';
+  if (employment(value)) return '쉬었음·구직단념';
+  if (ISOLATION.test(text) && hasYouthContext(value)) return '고립·은둔청년';
+  if (WELLBEING.test(text) && hasYouthContext(value)) return '마음건강';
+  return '지역사회 대응';
 }

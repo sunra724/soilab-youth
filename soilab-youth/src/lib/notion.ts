@@ -226,9 +226,11 @@ export const getNewsletterDetail = cache(
             };
           } else if (block.type === 'paragraph' && pendingArticle) {
             const metadata = blockText(block, 'paragraph');
-            const [source = '', publishedAt = ''] = metadata.split(' · ');
+            const [source = '', publishedAt = '', category, label] = metadata.split(' · ');
             pendingArticle.source = source;
             pendingArticle.publishedAt = publishedAt;
+            pendingArticle.category = category;
+            pendingArticle.pastFeature = label === '지난 기획';
             articles.push(pendingArticle);
             pendingArticle = null;
           }

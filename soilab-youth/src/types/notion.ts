@@ -23,6 +23,8 @@ export interface NewsletterArticle {
   url: string;
   source: string;
   publishedAt: string;
+  category?: string;
+  pastFeature?: boolean;
 }
 
 export interface NewsletterDetail extends Newsletter {

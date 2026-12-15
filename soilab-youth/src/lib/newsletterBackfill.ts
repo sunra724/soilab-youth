@@ -10,10 +10,7 @@ import {
   decodeGoogleNewsUrls,
   stripGoogleNewsPublisher,
 } from '@/lib/googleNews';
-import {
-  collapseRelatedNews,
-  isSameNewsStory,
-} from '@/lib/newsletterDedupe';
+import { sameClippingStory } from '@/lib/publicClipping';
 import {
   addIsoDays,
   enumerateHistoricalDates,
@@ -219,6 +216,10 @@ async function readHistoricalCandidates(date: string) {
         continue;
       }
 
+      if (assessNewsPolicy({ title }).status !== 'accepted') {
+        rejected++;
+        continue;
+      }
       candidates.set(encodedUrl, {
         title,
         encodedUrl,
@@ -339,13 +340,14 @@ async function collectHistoricalDate(date: string): Promise<HistoricalDateResult
       url,
       source: candidate.source,
       publishedAt: date,
-      category: classifyNewsCategory(
-        `${candidate.title} ${candidate.description}`,
-      ),
+      category: classifyNewsCategory(candidate.title),
     });
   }
 
-  const distinct = collapseRelatedNews(accepted);
+  const distinct: HistoricalNewsletterArticle[] = [];
+  for (const article of accepted) {
+    if (!distinct.some(saved => sameClippingStory(saved, article))) distinct.push(article);
+  }
   const articles = distinct.slice(0, MAX_ARTICLES_PER_ISSUE);
 
   return {
@@ -444,7 +446,7 @@ function isDuplicateArticle(
   return references.some((reference) =>
     reference.url === article.url
     || normalizedTitle(reference.title) === titleKey
-    || isSameNewsStory(article, reference)
+    || sameClippingStory(article, reference)
   );
 }
 
@@ -602,7 +604,7 @@ async function createPublicArchive(
             rich_text: [{
               type: 'text' as const,
               text: {
-                content: `${article.source} · ${article.publishedAt}`,
+                content: `${article.source} · ${article.publishedAt} · ${article.category}`,
               },
             }],
           },

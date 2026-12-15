@@ -138,7 +138,7 @@ export default async function NewsletterPage() {
             <p className="text-xs font-bold tracking-[0.14em] text-white/75">DASIBOM</p>
             <h1 className="mt-2 text-3xl font-bold text-white">다시봄 뉴스클리핑</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-white/80">
-              고립·은둔 청년과 회복 지원 현장의 보도를 등록 언론사 원문으로 안내합니다.
+              고립·은둔, 가족돌봄, 자립 준비 등 청년의 일상과 회복을 다룬 기사를 언론사 원문으로 전합니다.
               새로 확인된 기사가 없는 날에는 발송하지 않습니다.
             </p>
           </div>
@@ -150,7 +150,7 @@ export default async function NewsletterPage() {
               <div className="mb-2 text-xs font-bold text-[#248DAC]">관련 뉴스가 있을 때 발송</div>
               <h2 className="text-lg font-bold text-gray-900">매일 다시봄</h2>
               <p className="mt-2 text-sm leading-6 text-gray-500">
-                핵심 키워드와 등록 언론사 기준을 통과한 기사만 하루 최대 7건까지 전합니다.
+                매일 오전 8시에 최대 7건을 전합니다. 일반 기사는 최근 7일 이내로 고르고, 8~14일 전 심층 보도에는 ‘지난 기획’을 표시합니다.
               </p>
             </div>
             <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">

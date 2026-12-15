@@ -2,7 +2,8 @@ export interface TelegramNewsItem {
   title: string;
   url: string;
   source: string;
-  summary: string;
+  publishedAt?: string;
+  pastFeature?: boolean;
   category: string;
 }
 
@@ -22,7 +23,6 @@ export type TelegramTarget =
   | { enabled: true; token: string; chatId: string };
 
 const TELEGRAM_MESSAGE_LIMIT = 3_500;
-const ARTICLE_BLOCK_LIMIT = 2_800;
 const NEWSLETTER_URL = 'https://www.soilab-youth.kr/newsletter';
 
 function truncateText(value: string, maxLength: number) {
@@ -80,40 +80,20 @@ function categoryHashtag(value: string) {
   return normalized ? `#${normalized}` : '';
 }
 
-function formatArticleBlock(
-  item: TelegramNewsItem,
-  index: number,
-  options: { includeSummary: boolean; includeLink: boolean },
-) {
-  const title = escapeTelegramHtml(truncateText(item.title || '제목 없음', 140));
+function articleBlock(item: TelegramNewsItem, index: number) {
+  const title = escapeTelegramHtml(truncateText(item.title || '제목 없음', 240));
+  const date = item.publishedAt && /^\d{4}-\d{2}-\d{2}$/u.test(item.publishedAt)
+    ? item.publishedAt.replaceAll('-', '.') : '';
   const source = escapeTelegramHtml(truncateText(item.source, 80));
   const hashtag = escapeTelegramHtml(categoryHashtag(item.category));
-  const summary = options.includeSummary
-    ? escapeTelegramHtml(truncateText(item.summary, 240))
-    : '';
-  const url = options.includeLink ? safeTelegramUrl(item.url) : null;
-  const metadata = [source, hashtag].filter(Boolean).join(' · ');
-
+  const url = safeTelegramUrl(item.url);
+  const metadata = [source, date, hashtag].filter(Boolean).join(' · ');
+  const feature = item.pastFeature ? '[지난 기획] ' : '';
   return [
-    `<b>${index}. ${title}</b>`,
-    metadata ? `<i>${metadata}</i>` : '',
-    summary,
+    `<b>${index + 1}. ${feature}${title}</b>`,
+    metadata,
     url ? `<a href="${escapeTelegramHtml(url)}">원문 보기</a>` : '',
   ].filter(Boolean).join('\n');
-}
-
-function articleBlock(item: TelegramNewsItem, index: number) {
-  let block = formatArticleBlock(item, index, { includeSummary: true, includeLink: true });
-  if (block.length <= ARTICLE_BLOCK_LIMIT) {
-    return block;
-  }
-
-  block = formatArticleBlock(item, index, { includeSummary: false, includeLink: true });
-  if (block.length <= ARTICLE_BLOCK_LIMIT) {
-    return block;
-  }
-
-  return formatArticleBlock(item, index, { includeSummary: false, includeLink: false });
 }
 
 function messageHeader(issueLabel: string, part?: { current: number; total: number }) {
@@ -182,7 +162,7 @@ export function resolveTelegramTarget(
     return { enabled: false, reason: 'disabled' };
   }
 
-  if (testMode && !env.TELEGRAM_TEST_CHAT_ID) {
+  if (testMode && (!env.TELEGRAM_TEST_CHAT_ID?.trim() || env.TELEGRAM_TEST_CHAT_ID.trim() === env.TELEGRAM_CHAT_ID?.trim())) {
     return { enabled: false, reason: 'test-chat-not-configured' };
   }
 

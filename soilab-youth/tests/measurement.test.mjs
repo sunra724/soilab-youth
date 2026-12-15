@@ -28,6 +28,16 @@ function page(url, cookie = '') {
   };
 }
 
+test('youth radar clicks only count the official library, without forwarding its query', () => {
+  const p = page('/');
+  p.click('https://radar.soilab-youth.kr/library?utm_source=site&search=private');
+  p.click('https://radar.soilab-youth.kr.example.org/library');
+  p.click('http://radar.soilab-youth.kr/library');
+  p.click('https://radar.soilab-youth.kr/briefs');
+  assert.deepEqual(p.events(), ['youth_radar_click']);
+  assert.doesNotMatch(JSON.stringify(p.window.dataLayer), /private|utm_source/);
+});
+
 test('preview, localhost and private routes never start the tag', () => {
   for (const url of ['http://localhost:3000', 'https://127.0.0.1', 'https://preview.vercel.app',
     '/unsubscribe?email=test', '/newsletter/confirm?token=private', '/morning/voucher/key', '/admin', '/research/review']) {

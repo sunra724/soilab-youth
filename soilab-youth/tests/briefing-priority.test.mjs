@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { briefingPriority, compareBriefingItems } from '../src/lib/research/briefing-priority.ts';
 import { enrichBriefingSources, readBriefingSource } from '../src/lib/research/briefing-evidence.ts';
-import { composeEvidenceBriefing, parseEvidenceNote } from '../src/lib/research/briefing-editor.ts';
+import { composeEvidenceBriefing, editEvidenceSource, parseEvidenceNote } from '../src/lib/research/briefing-editor.ts';
 import { telegramEdition } from '../src/lib/research/briefing-telegram.ts';
 import { prepareDailyDraft, deliverDaily } from '../src/lib/research/daily.ts';
 
@@ -37,6 +37,28 @@ test('정책 변화와 조사 결과를 우선하고 단순 기탁·행사·협�
   assert.equal(checks.find(row => row.url === ceremony.url).reason, 'ceremony_only');
   const ranked = await enrichBriefingSources([program, survey, policy], { now });
   assert.deepEqual(ranked.sources.map(row => row.url), [policy.url, survey.url]);
+  assert.equal(briefingPriority(item('nation', '청년미래센터 전국 16개 시도로 확대')).rank, 5);
+  assert.equal(briefingPriority(item('rate', '자립준비청년 누적 취·창업률 69%')).rank, 4);
+  assert.equal(briefingPriority(item('gift2', '고립 은둔 청년 지원사업 후원')).rank, 0);
+});
+
+test('수치 오류를 교정할 때 원문 문장별 숫자를 알려 주고 다시 근거를 검증한다', async () => {
+  const article = { ...source, evidence_text: '기관은 청년과 함께 사업을 추진한다.자립준비청년 200명에게 취업 준비와 금융교육을 함께 지원했다.' };
+  const calls = [];
+  const result = await editEvidenceSource(article, async (_system, data, _limit, step) => {
+    calls.push(step);
+    if (step === 'review') return { supported: true, unsupportedClaims: [] };
+    if (calls.length === 1) return { ...note(), facts: [{ text: '12명이 참여했다.', evidenceId: 1 }] };
+    assert.equal(data.validationError, 'unsupported_fact_number');
+    assert.deepEqual(data.sentenceNumbers, [{ evidenceId: 2, numbers: ['200'] }]);
+    assert.equal(data.previousDraft, undefined);
+    return { ...note(), facts: [{ text: '자립준비청년 200명이 지원을 받았다.', evidenceId: 2 }] };
+  });
+  assert.deepEqual(calls, ['draft', 'draft', 'review']);
+  assert.match(result.facts[0].quote, /200명/);
+  await assert.rejects(editEvidenceSource(article, async () => ({
+    ...note(), facts: [{ text: '자립준비청년 200명이 지원을 받았다.', evidenceId: 1 }],
+  })), /unsupported_fact_number/);
 });
 
 test('전달 기사에 실제 신청 방법이나 지속 지원 구조가 있으면 본문 확인 후 살린다', async () => {

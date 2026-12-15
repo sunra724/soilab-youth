@@ -56,7 +56,9 @@ function supportedFact(value: unknown, source: ReadSource): SupportedFact {
   if (quote.length < 8 || quote.length > 700 || !normalizeEvidence(source.evidence_text).includes(quote)) {
     throw new Error('evidence_quote_mismatch');
   }
-  const support = quote + ' ' + (publicationDay(source) || '') + ' ' + (source.publication_year || '');
+  const support = /발표일|발행일|게시일|보도일/u.test(statement)
+    ? quote + ' ' + (publicationDay(source) || '') + ' ' + (source.publication_year || '')
+    : quote;
   const unsupported = numbers(statement).filter(number => !numbers(support).includes(number));
   if (unsupported.length) throw new Error('unsupported_fact_number', { cause: { statement, quote, unsupported } });
   return { text: statement, quote };
@@ -126,6 +128,8 @@ facts의 evidenceId에는 해당 주장을 뒷받침하는 passages의 번호를
 비교를 원문이 명시한 경우만 change를 작성한다. 비교 근거가 없으면 반드시 null로 둔다.
 facts에는 가장 중요한 사실 1~3개만 넣는다. 4개 이상은 금지한다. 여러 사실을 모두 나열하지 말고 선별한다.
 각 facts 항목에는 한 가지 사실만 한 문장으로 쓴다. 그 항목 text의 모든 주장과 수치가 선택한 passage 안에서 확인되어야 한다.
+evidenceId는 사실에 해당하는 원문 문장 앞의 id다. 문장에 붙은 id나 제목, 보도일에서 사업 수치를 가져오지 않는다.
+수치가 있는 사실은 그 수치가 실제로 적힌 원문 문장을 먼저 고른 뒤 쓴다. 연도 추정, 한글 수사의 숫자 변환, 단위 환산을 하지 않는다. 여러 문장에 걸친 수치는 각기 다른 사실로 쓴다.
 다른 문단에서 가져온 대상·단계 수·사업 내용을 한 항목에 덧붙이지 않는다. passage가 뒷받침하지 않으면 text를 줄이거나 별도 항목으로 나눈다.
 정책 대상과 지원 내용, 발표·협약의 상태, 확인된 재원 등 독자에게 중요한 사실을 우선한다. 일반적인 배경 설명으로 핵심 사실을 대체하지 않는다.
 해석의 basedOn은 자신이 작성한 facts 배열 안에서의 순서다. 원문 17번과 29번 문장을 각각 첫째·둘째 사실에 썼다면 evidenceId는 17, 29이고 basedOn은 [1], [2] 또는 [1,2]다. 질문에도 새로운 사업 단계·숫자·조건을 추가하지 않는다.
@@ -140,7 +144,7 @@ limitation은 원문에 없는 핵심 조건 한 가지를 30자 내외로 짚�
 
 export async function editEvidenceSource(source: ReadSource, ai: BriefingAi) {
   // Bind model-selected passage IDs to the actual source; the model never rewrites quotations.
-  const passages = normalizeEvidence(source.evidence_text).split(/(?<=[.!?])\s+/u)
+  const passages = normalizeEvidence(source.evidence_text).split(/(?<=[.!?])\s+|(?<=다\.)(?=\S)/u)
     .flatMap(sentence => sentence.match(/.{1,700}/gu) || []).map((text, index) => ({ id: index + 1, text }));
   const input = {
     source: {
@@ -170,8 +174,15 @@ export async function editEvidenceSource(source: ReadSource, ai: BriefingAi) {
   catch (error) {
     if (!(error instanceof Error) || !/^[a-z_]+$/u.test(error.message)) throw error;
     // One bounded correction; the same guards still run and semantic review cannot be overridden.
-    note = validate(await ai(EDITOR_RULES + '\n검증 오류를 한 번 교정한다. 근거에 없는 주장은 삭제하고 적합한 문장 번호를 연결한다. 과거 자료 없이 최초·새로운 효과라고 해석하지 않는다.',
-      { ...input, previousDraft: selected, validationError: error.message, detail: error.cause }, 2400, 'draft'));
+    const numberError = error.message === 'unsupported_fact_number';
+    const correction = numberError
+      ? '인용한 문장에 없는 숫자가 있었다. 이전 문장을 버리고 원문에서 지원 내용이 분명한 문장 하나를 골라 사실 하나만 다시 작성한다. 숫자는 선택한 문장에 있는 그대로만 사용하고 불확실하면 생략한다. change는 null, 두 basedOn은 모두 [1]로 쓴다. 제목에도 다른 문장의 숫자를 합치지 않는다.'
+      : '검증 오류를 한 번 교정한다. 근거에 없는 주장은 삭제하고 적합한 문장 번호를 연결한다. 과거 자료 없이 최초·새로운 효과라고 해석하지 않는다.';
+    note = validate(await ai(EDITOR_RULES + '\n' + correction, {
+      ...input, validationError: error.message, detail: error.cause,
+      ...(numberError ? { sentenceNumbers: passages.filter(p => /\d/u.test(p.text))
+        .map(p => ({ evidenceId: p.id, numbers: numbers(p.text) })) } : { previousDraft: selected }),
+    }, 2400, 'draft'));
   }
   // A separate pass checks entailment and keeps interpretations from adding facts.
   const review = object(await ai(

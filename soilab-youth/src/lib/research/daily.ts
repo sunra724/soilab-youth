@@ -4,6 +4,8 @@ import { collapseRelatedNews } from '../newsletterDedupe.ts';
 import { enrichBriefingSources, seenBriefingStory, sourceTier, type BriefingCandidate, type EvidenceRuntime } from './briefing-evidence.ts';
 import { composeEvidenceBriefing, editEvidenceSource, editorialSchemas } from './briefing-editor.ts';
 import { crisisYouthPolicyScope, YOUTH_POLICY_DOMESTIC_FEEDS } from './briefing-scope.ts';
+import { compareBriefingItems } from './briefing-priority.ts';
+import { telegramEdition } from './briefing-telegram.ts';
 import type { CollectedBatch, SourceType } from './ledger-core.ts';
 
 type Candidate = BriefingCandidate;
@@ -98,10 +100,9 @@ export async function collectDailyCandidates(props: Properties, seenTitles: stri
     seen.push({ title: item.title });
     return true;
   });
-  const reading = dedup(readings).slice(0, 2);
-  const rank = { official: 3, research: 2, news: 1 };
-  const news = collapseRelatedNews(dedup(rss.sort((a, b) => rank[b.tier] - rank[a.tier] || Date.parse(b.published_at || '') - Date.parse(a.published_at || ''))));
-  return { items: [...reading, ...news.slice(0, 10 - reading.length)], failures };
+  const reading = dedup(readings.sort(compareBriefingItems)).slice(0, 2);
+  const news = collapseRelatedNews(dedup(rss.sort(compareBriefingItems)));
+  return { items: [...reading, ...news].sort(compareBriefingItems).slice(0, 10), failures };
 }
 
 async function requestEditorialJson(props: Properties, runtime: DailyRuntime, instructions: string, payload: unknown, maxTokens: number, step: keyof typeof editorialSchemas) {
@@ -214,7 +215,7 @@ export async function deliverDaily(props: Properties, runtime: DailyRuntime) {
   if (claim.conflict) return { status: 'skipped', date, reason: 'already_claimed' };
   let response: Response;
   try {
-    response = await runtime.fetcher(`https://api.telegram.org/bot${props.bot}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: props.chat, text: claim.briefing.body_text, link_preview_options: { is_disabled: true } }), signal: AbortSignal.timeout(15000) });
+    response = await runtime.fetcher(`https://api.telegram.org/bot${props.bot}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: props.chat, ...telegramEdition(claim.briefing.body_text), link_preview_options: { is_disabled: true } }), signal: AbortSignal.timeout(15000) });
   } catch {
     await api('PATCH', { briefing_date: date, action: 'uncertain' }).catch(() => {});
     throw new Error('telegram_result_uncertain');

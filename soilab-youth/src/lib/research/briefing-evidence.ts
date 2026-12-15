@@ -5,6 +5,7 @@ import { canonicalPublisherUrl, decodeGoogleNewsUrls, isGoogleNewsUrl } from '..
 import { isSameNewsStory, newsStoryTokens } from '../newsletterDedupe.ts';
 import { publicUrl } from './core.ts';
 import { crisisYouthPolicyScope } from './briefing-scope.ts';
+import { briefingPriority, compareBriefingItems } from './briefing-priority.ts';
 
 export type BriefingCandidate = {
   title: string; url: string; publisher: string; excerpt: string;
@@ -82,18 +83,23 @@ async function boundedBody(response: Response) {
 export function extractArticleBody(html: string) {
   const $ = load(html);
   const title = normalizeEvidence($('meta[property="og:title"]').attr('content') || $('h1').first().text() || $('title').text());
+  const published = $('meta[property="article:published_time"]').first().attr('content')?.trim();
+  // Only use an explicit publication timestamp with an offset. Updated dates
+  // and timezone-less timestamps must not change a story's publication day.
+  const publishedTime = published && /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/u.test(published)
+    ? Date.parse(published) : NaN;
   $('script,style,noscript,nav,header,footer,aside,form,iframe,.related,.related-news,.share,.board_btns,.copyright,.comment,.swiper,.swiper-controls,.gallery_view button').remove();
   $('br').replaceWith('\n');
   $('p,li,tr,h1,h2,h3').append('\n');
   const selectors = [
     '[itemprop="articleBody"]', '#article-view-content-div', '#newsEndContents', '#articleBody',
-    '.article-body', '.article_body', '.news_body', '.view_cont', '.view_con', '.view-content',
+    '.article-body', '.article_body', '.news_body', '.view_cont', '.view_con', '.view-content', '.viewContentWrap .viewContent',
     '.board_view .contents', '.board_view .cont', '.gallery_view', '#bo_v_con', 'article',
   ];
   for (const selector of selectors) {
     for (const element of $(selector).toArray()) {
       const text = normalizeEvidence($(element).text());
-      if (text.length >= 240) return { title, text: text.slice(0, 18_000), truncated: text.length > 18_000, selector };
+      if (text.length >= 240) return { title, text: text.slice(0, 18_000), truncated: text.length > 18_000, selector, publishedTime };
     }
   }
   // A meta description or a whole page containing navigation is not an article.
@@ -167,7 +173,10 @@ export async function readBriefingSource(candidate: BriefingCandidate, runtime: 
     if (!matchingDocument(candidate, document.title, document.text)) throw new Error('source_title_mismatch');
     if (!youthPolicyScope(candidate.title + ' ' + document.text)) throw new Error('outside_youth_scope');
     const canonical = canonicalPublisherUrl(url);
-    return { ...candidate, url: canonical, tier: sourceTier(canonical), evidence_text: document.text,
+    const publishedAt = Math.abs(document.publishedTime - Date.parse(candidate.published_at ?? '')) <= 86_400_000
+      && document.publishedTime <= runtime.now().getTime()
+      ? new Date(document.publishedTime).toISOString() : candidate.published_at;
+    return { ...candidate, published_at: publishedAt, url: canonical, tier: sourceTier(canonical), evidence_text: document.text,
       evidence_scope: 'article_body', evidence_truncated: document.truncated, retrieved_at: runtime.now().toISOString() };
   }
   throw new Error('source_redirect_limit');
@@ -180,7 +189,7 @@ export async function enrichBriefingSources(
   const sources: ReadSource[] = [];
   const checks: SourceCheck[] = [];
   // Bound external requests; a failed page never becomes a headline-only analysis.
-  const pool = candidates.filter(item => !seenBriefingStory(item, history)).slice(0, 6);
+  const pool = candidates.filter(item => !seenBriefingStory(item, history)).sort(compareBriefingItems).slice(0, 6);
   for (let start = 0; start < pool.length; start += 3) {
     const batch = pool.slice(start, start + 3);
     const results = await Promise.allSettled(batch.map(item => readBriefingSource(item, runtime)));
@@ -188,7 +197,9 @@ export async function enrichBriefingSources(
       const result = results[i];
       const item = batch[i];
       if (result.status === 'fulfilled') {
-        if (seenBriefingStory(result.value, [...history, ...sources])) {
+        if (!briefingPriority(result.value).rank) {
+          checks.push({ title: item.title, url: result.value.url, status: 'excluded', reason: 'ceremony_only' });
+        } else if (seenBriefingStory(result.value, [...history, ...sources])) {
           checks.push({ title: item.title, url: item.url, status: 'excluded', reason: 'duplicate_story' });
         } else {
           sources.push(result.value);
@@ -200,7 +211,6 @@ export async function enrichBriefingSources(
       }
     }
   }
-  const rank = { official: 3, research: 2, news: 1 };
-  sources.sort((a, b) => rank[b.tier] - rank[a.tier]);
+  sources.sort(compareBriefingItems);
   return { sources: sources.slice(0, 2), checks };
 }

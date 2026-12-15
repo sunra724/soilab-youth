@@ -3,6 +3,7 @@ import { authorized } from '@/lib/research/core';
 import { briefingHistory, briefingProperties, deliverDaily, prepareDailyDraft, prepareQualityDraft } from '@/lib/research/daily';
 import { captureLedgerBatch, flushLedger, ledgerEnabled } from '@/lib/research/ledger-bridge';
 import { ledgerErrorCode } from '@/lib/research/ledger-core';
+import { telegramEdition } from '@/lib/research/briefing-telegram';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 180;
@@ -19,7 +20,8 @@ export async function POST(request: Request) {
       fetcher: fetch, now: () => new Date(), draft: prepareDailyDraft, history: history.items,
     });
     const status = !briefing.sources.length && audit.editorial_checks.length ? 503 : 200;
-    return Response.json({ preview: true, stored: false, sent: false, briefing, sourceChecks: audit.source_checks.map(check => check.reason),
+    return Response.json({ preview: true, stored: false, sent: false, briefing,
+      telegram: briefing.sources.length ? telegramEdition(briefing.body_text) : null, sourceChecks: audit.source_checks.map(check => check.reason),
       editorialChecks: audit.editorial_checks.map(check => check.reason), collectionFailures: audit.collection_failures }, { status, headers });
   } catch (error) {
     const code = error instanceof Error && /^[a-z_0-9]+$/.test(error.message) ? error.message : 'briefing_preview_failed';

@@ -34,6 +34,7 @@
 
   // Use fixed event names only. Never attach href, form values or contact details.
   function clickName(url) {
+    if (url.origin === 'https://radar.soilab-youth.kr' && url.pathname === '/library') return 'youth_radar_click';
     if (url.protocol === 'tel:') return 'phone_click';
     if (url.protocol === 'mailto:' && ['soilabcoop@gmail.com', 'tantan053@daum.net'].includes(url.pathname.toLowerCase())) return 'partnership_click';
     if (url.hostname === 'forms.gle' && url.pathname === '/ADcNkuMBENKfyuEi8') return 'casebook_click';

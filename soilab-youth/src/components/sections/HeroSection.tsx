@@ -28,7 +28,14 @@ export default function HeroSection() {
             기관·기업 협력 문의 <span aria-hidden="true">→</span>
           </Link>
         </div>
-        <div className="mt-5 flex flex-wrap gap-x-6 text-sm font-medium underline-offset-4">
+        <a
+          href="https://radar.soilab-youth.kr/library?utm_source=www.soilab-youth.kr&utm_medium=referral&utm_campaign=youth_radar_home"
+          className="mt-5 inline-flex min-h-11 max-w-full items-center gap-2 rounded-md text-sm font-semibold text-cyan-100 underline-offset-4 hover:underline focus-visible:outline-2"
+        >
+          <span className="break-keep"><strong>청년정책레이더</strong>에서 지역별 지원 정책 찾기</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+        <div className="mt-1 flex flex-wrap gap-x-6 text-sm font-medium underline-offset-4">
           <a href="#programs" className="inline-flex min-h-11 items-center hover:underline">진행 중인 사업 보기</a>
           <Link href="/research" className="inline-flex min-h-11 items-center hover:underline">연구·정책 자료 보기</Link>
           <a href="https://forms.gle/ADcNkuMBENKfyuEi8" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center hover:underline">성과 사례집 보기 ↗</a>

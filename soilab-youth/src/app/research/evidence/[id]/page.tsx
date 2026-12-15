@@ -4,12 +4,17 @@ import { notFound } from 'next/navigation';
 import { RESEARCH_REVIEW_DATE, researchTopics } from '@/data/research';
 import { researchNotes } from '@/data/research-notes';
 import { getSourceCatalog } from '@/lib/research/catalog';
+import { pageMetadata, searchExcerpt } from '@/lib/metadata';
 
 export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const item = (await getSourceCatalog()).items.find(row => row.id === id);
-  return { title: item?.title ?? '자료를 찾을 수 없습니다', alternates: { canonical: `/research/evidence/${id}` } };
+  if (!item) notFound();
+  return pageMetadata({
+    path: `/research/evidence/${item.id}`, title: item.title, type: 'article',
+    description: searchExcerpt([item.publisher, item.year, item.summary || item.application].filter(Boolean).join(' · ')),
+  });
 }
 export default async function EvidenceDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -1,18 +1,32 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
+import { pageMetadata, searchExcerpt } from '@/lib/metadata';
 import { getBriefings } from '@/lib/research/db';
 import { publicUrl, validDate } from '@/lib/research/core';
 
 export const dynamic = 'force-dynamic';
+const loadBriefing = cache((date: string) => getBriefings(date));
 export async function generateMetadata({ params }: { params: Promise<{ date: string }> }): Promise<Metadata> {
   const { date } = await params;
-  return { title: `청년 정책 브리핑 · ${date}`, alternates: { canonical: `/research/briefings/${date}` } };
+  if (!validDate(date)) notFound();
+  const archive = await loadBriefing(date);
+  const item = archive.items[0];
+  if (archive.available && !item) notFound();
+  const path = `/research/briefings/${date}`;
+  const fallback = `청년 정책 브리핑 · ${date}`;
+  if (!item) return { title: fallback, alternates: { canonical: path } };
+  const title = item.title && !item.title.includes(date) ? `${item.title} · ${date}` : item.title || fallback;
+  return pageMetadata({
+    path, title, type: 'article',
+    description: searchExcerpt(`${date} 청년 정책 브리핑 · ${item.summary.trim() || item.sources[0]?.title || item.title}`),
+  });
 }
 export default async function BriefingPage({ params }: { params: Promise<{ date: string }> }) {
   const { date } = await params;
   if (!validDate(date)) notFound();
-  const archive = await getBriefings(date);
+  const archive = await loadBriefing(date);
   if (!archive.available) return <section className="research-wrap research-section research-empty"><h1>브리핑을 불러오지 못했습니다.</h1><p>잠시 후 다시 확인해 주세요.</p><Link href="/research/briefings">브리핑 목록으로 →</Link></section>;
   const item = archive.items[0];
   if (!item) notFound();

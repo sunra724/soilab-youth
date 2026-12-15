@@ -1,19 +1,8 @@
 import Link from 'next/link';
 import type { Newsletter } from '@/types/notion';
-import { newsletterPath } from '@/lib/newsletter-path';
+import { archivePath, clippingPages, newsletterPath, PAGE_SIZE } from '@/lib/newsletter-path';
 import { formatDate } from '@/lib/utils';
 
-export const PAGE_SIZE = 20;
-
-export function isNewsClipping(item: Newsletter) {
-  return item.title.includes('뉴스클리핑')
-    || item.summary.includes('주요 카테고리:')
-    || item.summary.includes('주요 뉴스');
-}
-
-export function archivePath(page: number) {
-  return page === 1 ? '/newsletter' : `/newsletter/archive/${page}`;
-}
 
 function monthLabel(value: string) {
   const date = new Date(`${value}T00:00:00+09:00`);
@@ -36,7 +25,8 @@ function groupByMonth(items: Newsletter[]) {
 }
 
 export default function NewsletterArchive({ items, page = 1 }: { items: Newsletter[]; page?: number }) {
-  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const pages = clippingPages(items.length);
+  const totalPages = pages.length;
   const visibleItems = items.slice(
     (page - 1) * PAGE_SIZE,
     page * PAGE_SIZE,
@@ -92,15 +82,20 @@ export default function NewsletterArchive({ items, page = 1 }: { items: Newslett
       </div>
 
       {totalPages > 1 && (
-        <nav className="mt-7 flex items-center justify-center gap-2" aria-label="뉴스클리핑 페이지">
+        <nav className="mt-7 flex flex-wrap items-center justify-center gap-2" aria-label="뉴스클리핑 페이지">
           {page > 1 && (
             <Link href={`${archivePath(page - 1)}#clippings`} rel="prev" className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700">
               이전
             </Link>
           )}
-          <span className="px-3 py-2 text-xs text-gray-500" aria-live="polite">
-            {page} / {totalPages}
-          </span>
+          {pages.map(n => n === page ? (
+            <span key={n} aria-current="page" className="rounded-lg bg-[#196a83] px-3 py-2 text-sm font-semibold text-white">{n}</span>
+          ) : (
+            <Link key={n} prefetch={false} href={`${archivePath(n)}#clippings`} aria-label={`${n}페이지`}
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 hover:underline">
+              {n}
+            </Link>
+          ))}
           {page < totalPages && (
             <Link href={`${archivePath(page + 1)}#clippings`} rel="next" className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700">
               다음

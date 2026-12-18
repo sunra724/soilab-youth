@@ -1,0 +1,46 @@
+.article {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.article h3 {
+  margin: 2em 0 0.85em;
+  font-size: 1.22rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
+.article table {
+  width: 100%;
+  margin: 0 0 1.5rem;
+  border-collapse: collapse;
+  font-size: clamp(0.85rem, 2.5vw, 0.97rem);
+  font-variant-numeric: tabular-nums;
+}
+.article th,
+.article td {
+  padding: 0.75em 0.45em;
+  border-bottom: 1px solid var(--sa-border);
+  line-height: 1.5;
+  text-align: right;
+}
+.article th:first-child {
+  text-align: left;
+}
+.article thead {
+  background: var(--sa-soft);
+}
+.article tbody th {
+  font-weight: 400;
+}
+.article ol {
+  margin: 0 0 1.6em;
+  padding-left: 1.5em;
+  list-style: decimal;
+}
+.article li {
+  margin: 0.85em 0;
+  line-height: 1.85;
+}
+.article li::marker {
+  color: var(--sa-accent);
+  font-weight: 700;
+}

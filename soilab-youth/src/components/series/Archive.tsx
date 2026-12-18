@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { archive, sourceAttachment, type ArchiveEntry, type ArchiveSeries } from '@/lib/series-archive';
 import { CardViewer } from './CardViewer';
 import { ArchiveLink } from './ArchiveLink';
+import { formattedManuscripts } from './manuscripts';
 import './archive.css';
 
 const seriesPath = (series: ArchiveSeries) => `/series/${series.slug}`;
@@ -92,7 +93,7 @@ export function ArchiveArticle({ series, entry }: { series: ArchiveSeries; entry
     <header className="sa-article-heading"><ArchiveLink href={seriesPath(series)} kind="contents" className="sa-back">← {series.title}</ArchiveLink><p className="sa-eyebrow">{String(entry.number).padStart(2, '0')} / {series.entries.length} · SOILAB STORIES</p><h1>{entry.title}</h1><p className="sa-intro">{entry.description}</p><p className="sa-small">글·기획 협동조합 소이랩 · 원고 기준 <time dateTime={entry.date}>{dateLabel(entry.date)}</time> · 아카이브 등록 <time dateTime={entry.archivedAt}>{dateLabel(entry.archivedAt)}</time></p><nav className="sa-jump" aria-label="본문 바로가기"><a href="#series-cardnews">카드뉴스 보기</a><a href="#manuscript">원고 읽기</a><a href="#references">참고자료</a></nav></header>
     <div className="sa-content-grid"><section id="series-cardnews" className="sa-media-section"><h2 className="sa-sr-only">카드뉴스</h2><Media entry={entry} /></section><div className="sa-reader">
       {entry.notice && <aside className="sa-notice">{entry.notice}</aside>}
-      <section id="manuscript" className="sa-manuscript"><h2>원고 읽기</h2><Text value={entry.body} /></section>
+      <section id="manuscript" className="sa-manuscript"><h2>원고 읽기</h2>{formattedManuscripts[entry.id] ?? <Text value={entry.body} />}</section>
       {entry.tags.length > 0 && <p className="sa-tags">{entry.tags.map(tag => <span key={tag}>#{tag}</span>)}</p>}
       <section id="references" className="sa-references"><h2>참고자료</h2><ul>{entry.sources.map((source, index) => <li key={index}>{source.href ? <a href={source.href} target="_blank" rel="noopener noreferrer">{source.label} ↗</a> : source.label}</li>)}</ul></section>
       <Related entry={entry} series={series} />

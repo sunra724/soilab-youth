@@ -8,7 +8,7 @@ const data = JSON.parse(readFileSync(path.join(root, 'src/data/series-archive.js
 test('published archive has complete, distinct articles and accessible media', () => {
   assert.equal(data.series.length, 3);
   const entries = data.series.flatMap(series => series.entries);
-  assert.equal(entries.length, 25);
+  assert.equal(entries.length, 26);
   assert.equal(new Set(entries.map(entry => entry.id)).size, entries.length);
   assert.equal(new Set(entries.map(entry => entry.path)).size, entries.length);
   for (const series of data.series) {
@@ -29,6 +29,17 @@ test('published archive has complete, distinct articles and accessible media', (
       assert.equal(entry.href, entry.canonicalPath ? `${entry.canonicalPath}#series-cardnews` : entry.path);
     }
   }
+});
+test('local ties episode 13 includes eight ordered cards and the downloadable manuscript', () => {
+  const entry = data.series.find(series => series.slug === 'youth-local-ties').entries[12];
+  assert.equal(entry.id, 'Y26');
+  assert.equal(entry.cards.length, 8);
+  entry.cards.forEach((card, index) => assert.equal(card.src, `/series-media/y26/0${index + 1}.webp`));
+  const manuscript = entry.related.find(item => item.href.endsWith('/manuscript.md'));
+  const source = readFileSync(path.join(root, 'public', new URL(manuscript.href).pathname), 'utf8');
+  assert.ok(source.startsWith(`# ${entry.title}`));
+  for (const link of entry.sources) assert.ok(source.includes(link.href));
+  assert.ok(entry.related.some(item => item.href.endsWith('/series/youth-local-ties/8')));
 });
 test('draft mockups and private working files are excluded from published media', () => {
   const entries = data.series.flatMap(series => series.entries);

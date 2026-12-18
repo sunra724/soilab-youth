@@ -8,7 +8,7 @@ const data = JSON.parse(readFileSync(path.join(root, 'src/data/series-archive.js
 test('published archive has complete, distinct articles and accessible media', () => {
   assert.equal(data.series.length, 3);
   const entries = data.series.flatMap(series => series.entries);
-  assert.equal(entries.length, 26);
+  assert.equal(entries.length, 27);
   assert.equal(new Set(entries.map(entry => entry.id)).size, entries.length);
   assert.equal(new Set(entries.map(entry => entry.path)).size, entries.length);
   for (const series of data.series) {
@@ -40,6 +40,20 @@ test('local ties episode 13 includes eight ordered cards and the downloadable ma
   assert.ok(source.startsWith(`# ${entry.title}`));
   for (const link of entry.sources) assert.ok(source.includes(link.href));
   assert.ok(entry.related.some(item => item.href.endsWith('/series/youth-local-ties/8')));
+});
+test('local ties episode 14 includes the seven cards, manuscript and KIET report', () => {
+  const entry = data.series.find(series => series.slug === 'youth-local-ties').entries[13];
+  assert.equal(entry.id, 'Y27');
+  assert.equal(entry.cards.length, 7);
+  entry.cards.forEach((card, index) => {
+    assert.equal(card.src, `/series-media/y27/0${index + 1}.webp`);
+    assert.equal(card.width * 5, card.height * 4);
+  });
+  const manuscript = entry.related.find(item => item.href.endsWith('/manuscript.md'));
+  const source = readFileSync(path.join(root, 'public', new URL(manuscript.href).pathname), 'utf8');
+  assert.ok(source.startsWith(`# ${entry.title}`));
+  assert.ok(source.includes(entry.sources[0].href));
+  assert.ok(entry.cards[4].alt.includes('전국'));
 });
 test('draft mockups and private working files are excluded from published media', () => {
   const entries = data.series.flatMap(series => series.entries);

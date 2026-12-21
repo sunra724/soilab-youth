@@ -29,7 +29,7 @@ export default function HeroSection() {
           </Link>
         </div>
         <a
-          href="https://radar.soilab-youth.kr/library?utm_source=www.soilab-youth.kr&utm_medium=referral&utm_campaign=youth_radar_home"
+          href="https://radar.soilab-youth.kr/library?utm_source=www.soilab-youth.kr&utm_medium=referral&utm_campaign=youth_radar_home&utm_content=center_hero"
           className="mt-5 inline-flex min-h-11 max-w-full items-center gap-2 rounded-md text-sm font-semibold text-cyan-100 underline-offset-4 hover:underline focus-visible:outline-2"
         >
           <span className="break-keep"><strong>청년정책레이더</strong>에서 지역별 지원 정책 찾기</span>

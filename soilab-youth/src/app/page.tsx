@@ -13,6 +13,8 @@ import NewsletterPreviewSection from '@/components/sections/NewsletterPreviewSec
 import ContactSection from '@/components/sections/ContactSection';
 import InstitutionServicesSection from '@/components/sections/InstitutionServicesSection';
 
+import Link from 'next/link';
+
 export default function Home() {
   return (
     <>
@@ -21,6 +23,12 @@ export default function Home() {
         <HeroSection />
         <ProgramsSection />
         <HomeQuestions />
+        <aside className="mx-auto max-w-5xl px-5 py-6">
+          <Link className="block rounded-2xl bg-slate-50 p-6 text-navy-dark hover:underline" href="/research/notes/first-contact-without-pressure">
+            <span className="block text-sm font-semibold">연구노트 · 청년과 가족의 첫 문의</span>
+            <span className="mt-2 block break-keep text-xl font-bold">고립·은둔 청년 지원, 첫 연락에서 어디까지 물어야 할까요? →</span>
+          </Link>
+        </aside>
         <InstitutionServicesSection />
         <AboutSection />
         <FamilyLivingLabPreview />

@@ -64,8 +64,8 @@ export const researchNotes: ResearchNote[] = [
     limitation: '2023년 공개 자료에서 출발한 기관 운영 제안입니다. 예시 대화는 가상이며 센터가 특정 연락 방법을 제공한다는 약속이나 효과가 검증된 상담 절차가 아닙니다. 서울의 조사 결과를 대구의 상황으로 일반화하지 않습니다.',
     relatedLinks: [{ title: '청년과 가족을 위한 지원 경로 확인하기', href: '/research/support' }],
     sources: [
-      { evidenceId: 'mohw-2023-survey', title: '고립·은둔 청년, 이제 국가가 돕겠습니다.', authors: '보건복지부', year: '2023', url: 'https://www.mohw.go.kr/board.es?act=view&bid=0027&list_no=1479278&mid=a10503000000', pages: '보도자료 본문', scope: '도움 요청 경로와 가족 지원 계획' },
-      { evidenceId: 'seoul-2022-survey', title: '전국 최초 고립은둔 청년 실태조사…3월 중 종합지원대책 추진', authors: '서울특별시', year: '2023', url: 'https://news.seoul.go.kr/gov/archives/544738', pages: '결과 게시문', scope: '가구·청년 조사와 심층 면접 구성' },
+      { evidenceId: 'mohw-2023-survey', title: '고립·은둔 청년, 이제 국가가 돕겠습니다.', authors: '보건복지부', year: '2023', url: 'https://www.mohw.go.kr/board.es?act=view&bid=0027&list_no=1479278&mid=a10503000000', pages: '보도자료 본문', scope: '도움 요청 경로와 가족 지원 계획', linkLabel: '보도자료 원문' },
+      { evidenceId: 'seoul-2022-survey', title: '전국 최초 고립은둔 청년 실태조사…3월 중 종합지원대책 추진', authors: '서울특별시', year: '2023', url: 'https://news.seoul.go.kr/gov/archives/544738', pages: '결과 게시문', scope: '가구·청년 조사와 심층 면접 구성', linkLabel: '조사 결과 원문' },
     ],
   },
   ...kasw2026YouthNotes,
